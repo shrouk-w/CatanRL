@@ -1,0 +1,17 @@
+[project]
+name = "catan-rl"
+version = "0.1.0"
+description = "Multi-agent reinforcement learning in a simplified Catan environment"
+readme = "README.md"
+authors = [
+    { name = "shrouk-w", email = "kacper.wierzbaa@wp.pl" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[project.scripts]
+catan-rl = "catan_rl:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
