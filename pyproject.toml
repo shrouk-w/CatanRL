@@ -7,7 +7,9 @@ authors = [
     { name = "shrouk-w", email = "kacper.wierzbaa@wp.pl" }
 ]
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "pygame>=2.6.1",
+]
 
 [project.scripts]
 catan-rl = "catan_rl:main"
