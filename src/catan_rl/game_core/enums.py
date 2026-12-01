@@ -28,3 +28,12 @@ class EdgeDirection(Enum):
     NW = "NW"
     NE = "NE"
     W = "W"
+
+
+class PortType(Enum):
+    GENERIC = "generic"
+    WOOD = "wood"
+    BRICK = "brick"
+    WOOL = "wool"
+    GRAIN = "grain"
+    ORE = "ore"

@@ -1,11 +1,16 @@
 from .ids import HexId, VertexId, EdgeId
-from .enums import VertexDirection, EdgeDirection
+from .enums import PortType, VertexDirection, EdgeDirection
 from .coordinates import (
     HexCoordinates,
     VertexCoordinates,
     EdgeCoordinates,
 )
 from .topology import BoardTopology, Hex, Vertex, Edge
+
+from random import Random
+
+from .board import Board, HexTile, Port
+from .enums import TerrainType
 
 
 class BoardGenerator:
@@ -202,3 +207,175 @@ class BoardGenerator:
             )
 
         return vertices
+
+
+    def generate_board(
+        self,
+        topology: BoardTopology,
+        seed: int | None = None,
+    ) -> Board:
+
+        rng = Random(seed)
+
+        tiles = self._generate_tiles(topology, rng)
+        ports = self._generate_ports(topology, rng)
+
+        return Board(
+            topology=topology,
+            tiles=tiles,
+            ports=ports,
+        )
+
+    def _generate_terrains(
+        self,
+        rng: Random,
+    ) -> list[TerrainType]:
+
+        terrains = (
+            [TerrainType.FOREST] * 4
+            + [TerrainType.PASTURE] * 4
+            + [TerrainType.FIELDS] * 4
+            + [TerrainType.HILLS] * 3
+            + [TerrainType.MOUNTAINS] * 3
+            + [TerrainType.DESERT]
+        )
+
+        rng.shuffle(terrains)
+
+        return terrains
+
+    def _generate_production_numbers(
+        self,
+        topology: BoardTopology,
+        terrains: list[TerrainType],
+        rng: Random,
+    ) -> list[int | None]:
+
+        numbers = (
+            [2]
+            + [3] * 2
+            + [4] * 2
+            + [5] * 2
+            + [6] * 2
+            + [8] * 2
+            + [9] * 2
+            + [10] * 2
+            + [11] * 2
+            + [12]
+        )
+
+        while True:
+            rng.shuffle(numbers)
+
+            production_numbers: list[int | None] = []
+            number_index = 0
+
+            for terrain in terrains:
+
+                if terrain == TerrainType.DESERT:
+                    production_numbers.append(None)
+                else:
+                    production_numbers.append(numbers[number_index])
+                    number_index += 1
+
+            if self._are_production_numbers_valid(
+                topology, production_numbers
+            ):
+                return production_numbers
+
+    def _are_production_numbers_valid(
+        self,
+        topology: BoardTopology,
+        production_numbers: list[int | None],
+    ) -> bool:
+
+        for edge in topology.edges:
+
+            if len(edge.hex_ids) != 2:
+                continue
+
+            hex1_id, hex2_id = edge.hex_ids
+
+            number1 = production_numbers[hex1_id]
+            number2 = production_numbers[hex2_id]
+
+            if number1 in (6, 8) and number2 in (6, 8):
+                return False
+
+        return True
+
+    def _generate_tiles(
+        self,
+        topology: BoardTopology,
+        rng: Random,
+    ) -> tuple[HexTile, ...]:
+
+        terrains = self._generate_terrains(rng)
+
+        production_numbers = self._generate_production_numbers(
+            topology, terrains, rng
+        )
+
+        tiles: list[HexTile] = []
+
+        for hex_tile in topology.hexes:
+
+            tiles.append(
+                HexTile(
+                    hex_id=hex_tile.id,
+                    terrain=terrains[hex_tile.id],
+                    production_number=production_numbers[hex_tile.id],
+                )
+            )
+
+        return tuple(tiles)
+
+    def _generate_ports(
+        self,
+        topology: BoardTopology,
+        rng: Random,
+    ) -> tuple[Port, ...]:
+
+        port_coordinates = (
+            EdgeCoordinates(0, -2, EdgeDirection.NW),
+            EdgeCoordinates(1, -2, EdgeDirection.NE),
+            EdgeCoordinates(3, -1, EdgeDirection.W),
+            EdgeCoordinates(2, 1, EdgeDirection.NW),
+            EdgeCoordinates(1, 2, EdgeDirection.W),
+            EdgeCoordinates(-2, 3, EdgeDirection.NE),
+            EdgeCoordinates(-3, 2, EdgeDirection.NE),
+            EdgeCoordinates(-2, 0, EdgeDirection.W),
+            EdgeCoordinates(-1, -1, EdgeDirection.W),
+        )
+
+        port_types = (
+            [PortType.GENERIC] * 4
+            + [
+                PortType.WOOD,
+                PortType.BRICK,
+                PortType.WOOL,
+                PortType.GRAIN,
+                PortType.ORE,
+            ]
+        )
+
+        rng.shuffle(port_types)
+
+        edge_lookup = {
+            edge.coordinates: edge.id
+            for edge in topology.edges
+        }
+
+        ports: list[Port] = []
+
+        for index, coordinates in enumerate(port_coordinates):
+            edge_id = edge_lookup[coordinates]
+
+            ports.append(
+                Port(
+                    edge_id=edge_id,
+                    port_type=port_types[index],
+                )
+            )
+
+        return tuple(ports)
