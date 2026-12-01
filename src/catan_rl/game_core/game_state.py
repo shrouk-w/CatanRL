@@ -1,9 +1,9 @@
 from dataclasses import dataclass, field
 
-from .board import Board
-from .building import Building
-from .player import Player
-from .resources import ResourceInventory
+from .board.board import Board
+from .entities.building import Building
+from .entities.player import Player
+from .economy.resources import ResourceInventory
 from .enums import GamePhase
 from .ids import PlayerId, HexId, VertexId, EdgeId
 

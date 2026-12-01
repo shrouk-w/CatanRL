@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
-from .ids import PlayerId
-from .enums import BuildingType
+from ..ids import PlayerId
+from ..enums import BuildingType
 
 
 @dataclass(frozen=True, slots=True)

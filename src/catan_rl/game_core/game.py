@@ -1,11 +1,11 @@
 from random import Random
 
-from .board_generator import BoardGenerator
-from .topology import BoardTopology
+from .board.board_generator import BoardGenerator
+from .board.topology import BoardTopology
+from .entities.player import Player
+from .economy.resources import ResourceInventory
 from .game_state import GameState
 from .config import GameConfig
-from .player import Player
-from .resources import ResourceInventory
 from .enums import ResourceType, TerrainType
 from .ids import PlayerId
 

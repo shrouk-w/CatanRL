@@ -1,4 +1,4 @@
-from ..game_core.board import Board, HexTile
+from ..game_core.board.board import Board, HexTile
 from ..game_core.enums import TerrainType, PortType
 from ..game_core.game_state import GameState
 

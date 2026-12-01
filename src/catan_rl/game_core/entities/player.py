@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 
-from .ids import PlayerId
-from .resources import ResourceInventory
+from ..ids import PlayerId
+from ..economy.resources import ResourceInventory
 
 
 @dataclass(slots=True)

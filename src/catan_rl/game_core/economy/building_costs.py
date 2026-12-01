@@ -1,6 +1,6 @@
-from types import MappingProxyType #read only
+from types import MappingProxyType
 
-from .enums import ResourceType
+from ..enums import ResourceType
 
 
 class BuildingCosts:

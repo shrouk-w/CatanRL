@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from .ids import HexId, VertexId, EdgeId
+from ..ids import HexId, VertexId, EdgeId
 from .coordinates import (
     HexCoordinates,
     VertexCoordinates,

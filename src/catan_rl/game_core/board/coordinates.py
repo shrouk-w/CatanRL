@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from .enums import VertexDirection, EdgeDirection
+from ..enums import VertexDirection, EdgeDirection
 
 
 @dataclass(frozen=True, slots=True)

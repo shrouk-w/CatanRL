@@ -1,6 +1,6 @@
-from .enums import ResourceType
-
 from collections.abc import Mapping
+
+from ..enums import ResourceType
 
 class ResourceInventory:
 

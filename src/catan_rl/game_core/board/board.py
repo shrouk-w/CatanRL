@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
-from .enums import TerrainType, PortType
-from .ids import HexId, EdgeId
+from ..enums import TerrainType, PortType
+from ..ids import HexId, EdgeId
 from .topology import BoardTopology
 
 

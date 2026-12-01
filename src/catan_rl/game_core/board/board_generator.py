@@ -1,16 +1,19 @@
-from .ids import HexId, VertexId, EdgeId
-from .enums import PortType, VertexDirection, EdgeDirection
+from random import Random
+
+from ..ids import HexId, VertexId, EdgeId
+from ..enums import (
+    VertexDirection,
+    EdgeDirection,
+    TerrainType,
+    PortType,
+)
 from .coordinates import (
     HexCoordinates,
     VertexCoordinates,
     EdgeCoordinates,
 )
 from .topology import BoardTopology, Hex, Vertex, Edge
-
-from random import Random
-
 from .board import Board, HexTile, Port
-from .enums import TerrainType
 
 
 class BoardGenerator:
