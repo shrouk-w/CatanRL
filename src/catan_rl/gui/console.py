@@ -8,7 +8,7 @@ class ConsoleRenderer:
     TERRAIN_COLORS = {
         TerrainType.FOREST: "\033[42m",
         TerrainType.HILLS: "\033[41m",
-        TerrainType.PASTURE: "\033[102m",
+        TerrainType.PASTURE: "\033[47m",
         TerrainType.FIELDS: "\033[43m",
         TerrainType.MOUNTAINS: "\033[100m",
         TerrainType.DESERT: "\033[103m",
