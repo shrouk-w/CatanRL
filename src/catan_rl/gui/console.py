@@ -1,5 +1,6 @@
 from ..game_core.board import Board, HexTile
 from ..game_core.enums import TerrainType, PortType
+from ..game_core.game_state import GameState
 
 
 class ConsoleRenderer:
@@ -95,3 +96,31 @@ class ConsoleRenderer:
                 f"Vertices {edge.vertex_ids} | "
                 f"{trade}"
             )
+
+    def render_state(self, state: GameState) -> None:
+        self.render(state.board)
+
+        print("\nGAME STATE\n")
+
+        print(f"Phase: {state.phase.value}")
+        print(f"Turn: {state.turn_number}")
+        print(f"Current player: P{state.current_player_id + 1}")
+        print(f"Robber: H{state.robber_hex_id:02d}")
+
+        print("\nPLAYERS\n")
+
+        for player in state.players:
+            print(f"Player {player.id + 1}")
+
+            for resource, amount in player.resources.to_dict().items():
+                print(f"  {resource.value}: {amount}")
+
+            print(f"  Roads: {player.remaining_roads}")
+            print(f"  Settlements: {player.remaining_settlements}")
+            print(f"  Cities: {player.remaining_cities}")
+            print()
+
+        print("BANK\n")
+
+        for resource, amount in state.bank.to_dict().items():
+            print(f"  {resource.value}: {amount}")

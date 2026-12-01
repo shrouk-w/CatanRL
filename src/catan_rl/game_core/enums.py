@@ -37,3 +37,12 @@ class PortType(Enum):
     WOOL = "wool"
     GRAIN = "grain"
     ORE = "ore"
+
+
+class GamePhase(Enum):
+    SETUP_SETTLEMENT = "setup_settlement"
+    SETUP_ROAD = "setup_road"
+    ROLL_DICE = "roll_dice"
+    MOVE_ROBBER = "move_robber"
+    MAIN = "main"
+    FINISHED = "finished"
