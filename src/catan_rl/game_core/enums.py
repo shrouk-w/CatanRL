@@ -46,3 +46,12 @@ class GamePhase(Enum):
     MOVE_ROBBER = "move_robber"
     MAIN = "main"
     FINISHED = "finished"
+
+class ActionType(Enum):
+    BUILD_SETTLEMENT = "build_settlement"
+    BUILD_ROAD = "build_road"
+    BUILD_CITY = "build_city"
+    ROLL_DICE = "roll_dice"
+    MOVE_ROBBER = "move_robber"
+    TRADE = "trade"
+    END_TURN = "end_turn"
