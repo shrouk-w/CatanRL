@@ -6,13 +6,23 @@ from .entities.player import Player
 from .economy.resources import ResourceInventory
 from .game_state import GameState
 from .config import GameConfig
-from .enums import ResourceType, TerrainType
+from .enums import ActionType, ResourceType, TerrainType
 from .ids import PlayerId
 
 from .actions.action import Action
 from .rules.setup import SetupRules
 from .enums import GamePhase
+from .rules.production import ProductionRules
 
+from .rules.robber import RobberRules
+
+from .rules.building import BuildingRules
+
+from .rules.trade import TradeRules
+
+from .rules.longest_road import LongestRoadRules
+
+from .rules.scoring import ScoringRules
 
 class Game:
     PLAYER_COUNT = 4
@@ -64,21 +74,125 @@ class Game:
     
     def get_legal_actions(self) -> list[Action]:
 
-        if self.state.phase == GamePhase.SETUP_SETTLEMENT:
-            return SetupRules.get_settlement_actions(self.state)
+        match self.state.phase:
 
-        if self.state.phase == GamePhase.SETUP_ROAD:
-            return SetupRules.get_road_actions(self.state)
+            case GamePhase.SETUP_SETTLEMENT:
+                return SetupRules.get_settlement_actions(self.state)
 
-        return []
+            case GamePhase.SETUP_ROAD:
+                return SetupRules.get_road_actions(self.state)
+
+            case GamePhase.ROLL_DICE:
+                return [Action(ActionType.ROLL_DICE)]
+
+            case GamePhase.MOVE_ROBBER:
+                return RobberRules.get_legal_actions(self.state)
+
+            case GamePhase.MAIN:
+                actions = BuildingRules.get_legal_actions(self.state)
+                actions.extend(TradeRules.get_legal_actions(self.state))
+                actions.append(Action(ActionType.END_TURN))
+                return actions
+
+            case _:
+                return []
 
     def apply_action(self, action: Action) -> None:
 
         if action not in self.get_legal_actions():
             raise ValueError(f"Illegal action: {action}")
 
-        if self.state.phase == GamePhase.SETUP_SETTLEMENT:
-            SetupRules.apply_settlement(self.state, action)
+        match self.state.phase:
 
-        elif self.state.phase == GamePhase.SETUP_ROAD:
-            SetupRules.apply_road(self.state, action)
+            case GamePhase.SETUP_SETTLEMENT:
+                SetupRules.apply_settlement(self.state, action)
+
+            case GamePhase.SETUP_ROAD:
+                SetupRules.apply_road(self.state, action)
+
+            case GamePhase.ROLL_DICE:
+                self._roll_dice()
+
+            case GamePhase.MOVE_ROBBER:
+                RobberRules.apply_move(self.state, action)
+
+            case GamePhase.MAIN:
+                self._apply_main_action(action)
+
+        if self.state.phase in (
+            GamePhase.MAIN,
+            GamePhase.ROLL_DICE,
+        ):
+            ScoringRules.check_victory(
+                self.state,
+                self.config.victory_points,
+            )
+
+    def _apply_main_action(self, action: Action) -> None:
+
+        match action.action_type:
+
+            case ActionType.BUILD_ROAD:
+                BuildingRules.apply_road(self.state, action)
+                LongestRoadRules.update_owner(self.state)
+
+            case ActionType.BUILD_SETTLEMENT:
+                BuildingRules.apply_settlement(self.state, action)
+                LongestRoadRules.update_owner(self.state)
+
+            case ActionType.BUILD_CITY:
+                BuildingRules.apply_city(self.state, action)
+
+            case ActionType.TRADE:
+                TradeRules.apply_trade(self.state, action)
+
+            case ActionType.END_TURN:
+                self._end_turn()
+
+            case _:
+                raise ValueError(f"Unsupported main action: {action}")
+
+    def _roll_dice(self) -> None:
+
+        dice1 = self.rng.randint(1, 6)
+        dice2 = self.rng.randint(1, 6)
+
+        roll = dice1 + dice2
+
+        self.state.last_dice_values = (dice1, dice2)
+        self.state.last_dice_roll = roll
+
+        if roll == 7:
+            self.state.phase = GamePhase.MOVE_ROBBER
+        else:
+            ProductionRules.produce(self.state, roll)
+            self.state.phase = GamePhase.MAIN
+
+    def _end_turn(self) -> None:
+
+        self.state.current_player_id = PlayerId(
+            (self.state.current_player_id + 1)
+            % len(self.state.players)
+        )
+
+        self.state.turn_number += 1
+        self.state.phase = GamePhase.ROLL_DICE
+
+    def get_victory_points(self, player_id: PlayerId) -> int:
+
+        return ScoringRules.calculate_points(
+            self.state, player_id
+        )
+
+
+    def copy(self) -> "Game": #fix for using class name inside of yet undefinied class
+
+        copied_game = Game.__new__(Game)
+
+        copied_game.config = self.config
+        copied_game.state = self.state.copy()
+
+        copied_game.rng = Random()
+        copied_game.rng.setstate(self.rng.getstate())
+
+        return copied_game

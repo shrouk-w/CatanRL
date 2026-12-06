@@ -35,6 +35,8 @@ class GameState:
 
     last_dice_roll: int | None = None
 
+    last_dice_values: tuple[int, int] | None = None
+
     longest_road_owner_id: PlayerId | None = None
 
     winner_id: PlayerId | None = None
@@ -63,4 +65,5 @@ class GameState:
             last_dice_roll=self.last_dice_roll,
             longest_road_owner_id=self.longest_road_owner_id,
             winner_id=self.winner_id,
+            last_dice_values=self.last_dice_values,
         )

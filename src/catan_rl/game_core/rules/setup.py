@@ -12,34 +12,29 @@ from ..enums import (
 
 from ..economy.terrain_resources import TERRAIN_RESOURCES
 
+from .placement import can_place_settlement
+
 class SetupRules:
 
     @staticmethod
     def get_settlement_actions(state: GameState) -> list[Action]:
-        actions: list[Action] = []
 
         player = state.get_current_player()
 
         if player.remaining_settlements <= 0:
-            return actions
+            return []
+
+        actions = []
 
         for vertex in state.board.topology.vertices:
 
-            if vertex.id in state.buildings:
-                continue
-
-            if any(
-                neighbor_id in state.buildings
-                for neighbor_id in vertex.neighbor_ids
-            ):
-                continue
-
-            actions.append(
-                Action(
-                    action_type=ActionType.BUILD_SETTLEMENT,
-                    vertex_id=vertex.id,
+            if can_place_settlement(state, vertex.id):
+                actions.append(
+                    Action(
+                        action_type=ActionType.BUILD_SETTLEMENT,
+                        vertex_id=vertex.id,
+                    )
                 )
-            )
 
         return actions
 
