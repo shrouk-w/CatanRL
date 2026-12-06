@@ -9,6 +9,9 @@ from ...game_core.enums import ActionType
 
 from .panel import PlayerPanel
 
+from ...game_core.economy.building_costs import BuildingCosts
+from .panel import PlayerPanel
+
 class PygameRenderer:
     BACKGROUND_COLOR = (35, 75, 110)
     BORDER_COLOR = (35, 35, 35)
@@ -86,7 +89,9 @@ class PygameRenderer:
             state, actions, hovered_action
         )
 
-        self.panel.render(state)
+        self._draw_building_costs(state)
+
+        self.panel.render(state, actions)
 
     def _scaled(self, value: float) -> int:
         return round(value * self.scale)
@@ -357,74 +362,152 @@ class PygameRenderer:
 
             hovered = action == hovered_action
 
-            if action.action_type == ActionType.BUILD_SETTLEMENT:
+            match action.action_type:
 
-                if action.vertex_id is None:
-                    continue
+                case ActionType.BUILD_SETTLEMENT:
 
-                vertex = topology.get_vertex(
-                    action.vertex_id
-                )
+                    if action.vertex_id is None:
+                        continue
 
-                position = self.geometry.vertex_position(
-                    vertex.coordinates
-                )
+                    vertex = topology.get_vertex(
+                        action.vertex_id
+                    )
 
-                radius = self._scaled(
-                    10 if hovered else 6
-                )
+                    position = self.geometry.vertex_position(
+                        vertex.coordinates
+                    )
 
-                pygame.draw.circle(
-                    self.screen,
-                    color,
-                    position,
-                    max(1, radius),
-                )
+                    radius = max(
+                        1, self._scaled(10 if hovered else 6)
+                    )
 
-                if hovered:
                     pygame.draw.circle(
                         self.screen,
-                        (255, 255, 255),
+                        color,
                         position,
-                        max(1, radius),
+                        radius,
+                    )
+
+                    if hovered:
+                        pygame.draw.circle(
+                            self.screen,
+                            (255, 255, 255),
+                            position,
+                            radius,
+                            width=max(1, self._scaled(2)),
+                        )
+
+                case ActionType.BUILD_ROAD:
+
+                    if action.edge_id is None:
+                        continue
+
+                    edge = topology.get_edge(action.edge_id)
+
+                    v1_id, v2_id = edge.vertex_ids
+
+                    start = self.geometry.vertex_position(
+                        topology.get_vertex(v1_id).coordinates
+                    )
+
+                    end = self.geometry.vertex_position(
+                        topology.get_vertex(v2_id).coordinates
+                    )
+
+                    if hovered:
+                        pygame.draw.line(
+                            self.screen,
+                            (255, 255, 255),
+                            start,
+                            end,
+                            width=max(1, self._scaled(12)),
+                        )
+
+                    pygame.draw.line(
+                        self.screen,
+                        color,
+                        start,
+                        end,
+                        width=max(
+                            1, self._scaled(8 if hovered else 3)
+                        ),
+                    )
+
+                case ActionType.BUILD_CITY:
+
+                    if action.vertex_id is None:
+                        continue
+
+                    vertex = topology.get_vertex(
+                        action.vertex_id
+                    )
+
+                    x, y = self.geometry.vertex_position(
+                        vertex.coordinates
+                    )
+
+                    size = self._scaled(
+                        17 if hovered else 14
+                    )
+
+                    points = [
+                        (x, y - size),
+                        (x - size, y + size),
+                        (x + size, y + size),
+                    ]
+
+                    if hovered:
+                        pygame.draw.polygon(
+                            self.screen,
+                            color,
+                            points,
+                        )
+
+                    pygame.draw.polygon(
+                        self.screen,
+                        (255, 255, 255),
+                        points,
                         width=max(1, self._scaled(2)),
                     )
 
-            elif action.action_type == ActionType.BUILD_ROAD:
+                case ActionType.MOVE_ROBBER:
 
-                if action.edge_id is None:
-                    continue
+                    if action.hex_id is None:
+                        continue
 
-                edge = topology.get_edge(action.edge_id)
-
-                v1_id, v2_id = edge.vertex_ids
-
-                start = self.geometry.vertex_position(
-                    topology.get_vertex(v1_id).coordinates
-                )
-
-                end = self.geometry.vertex_position(
-                    topology.get_vertex(v2_id).coordinates
-                )
-
-                if hovered:
-                    pygame.draw.line(
-                        self.screen,
-                        (255, 255, 255),
-                        start,
-                        end,
-                        width=max(1, self._scaled(12)),
+                    hex_tile = topology.get_hex(
+                        action.hex_id
                     )
 
-                pygame.draw.line(
-                    self.screen,
-                    color,
-                    start,
-                    end,
-                    width=max(
-                        1, self._scaled(8 if hovered else 4)
-                    ),
-                )
+                    corners = self.geometry.hex_corners(
+                        hex_tile.coordinates
+                    )
+
+                    if hovered:
+
+                        overlay = pygame.Surface(
+                            self.screen.get_size(),
+                            pygame.SRCALPHA,
+                        )
+
+                        pygame.draw.polygon(
+                            overlay,
+                            (255, 255, 255, 75),
+                            corners,
+                        )
+
+                        self.screen.blit(overlay, (0, 0))
+
+                    pygame.draw.polygon(
+                        self.screen,
+                        (255, 255, 255)
+                        if hovered
+                        else (220, 200, 80),
+                        corners,
+                        width=max(
+                            1, self._scaled(5 if hovered else 2)
+                        ),
+                    )
 
     def _draw_game_info(self, state: GameState) -> None:
 
@@ -446,3 +529,111 @@ class PygameRenderer:
             width / 2,
             self._scaled(40),
         )
+
+    def _draw_building_costs(self, state: GameState) -> None:
+
+        costs_width = int(self.screen.get_width() * 0.19)
+
+        scale = min(
+            costs_width / 310,
+            self.screen.get_height() / 275,
+        )
+
+        def scaled(value):
+            return max(1, round(value * scale))
+
+        background = pygame.Rect(
+            scaled(15),
+            scaled(15),
+            scaled(280),
+            scaled(245),
+        )
+
+        pygame.draw.rect(
+            self.screen,
+            (25, 43, 60),
+            background,
+            border_radius=scaled(8),
+        )
+
+        font = pygame.font.Font(None, scaled(24))
+        small_font = pygame.font.Font(None, scaled(16))
+
+        title = font.render(
+            "BUILDING COSTS",
+            True,
+            (235, 235, 235),
+        )
+
+        self.screen.blit(
+            title,
+            (scaled(25), scaled(25)),
+        )
+
+        costs = [
+            ("Road", BuildingCosts.ROAD),
+            ("Settlement", BuildingCosts.SETTLEMENT),
+            ("City", BuildingCosts.CITY),
+        ]
+
+        player = state.get_current_player()
+
+        for index, (name, cost) in enumerate(costs):
+
+            y = 55 + index * 65
+
+            can_afford = player.resources.can_afford(cost)
+
+            title_color = (
+                (130, 230, 150)
+                if can_afford
+                else (235, 235, 235)
+            )
+
+            label = font.render(name, True, title_color)
+
+            self.screen.blit(
+                label,
+                (scaled(25), scaled(y)),
+            )
+
+            x = 25
+
+            for resource, amount in cost.items():
+
+                for _ in range(amount):
+
+                    rect = pygame.Rect(
+                        scaled(x),
+                        scaled(y + 23),
+                        scaled(48),
+                        scaled(30),
+                    )
+
+                    color = PlayerPanel.RESOURCE_COLORS[resource]
+
+                    pygame.draw.rect(
+                        self.screen,
+                        color,
+                        rect,
+                        border_radius=scaled(4),
+                    )
+
+                    text_color = (
+                        (30, 30, 30)
+                        if resource.value in ("wool", "grain")
+                        else (255, 255, 255)
+                    )
+
+                    text = small_font.render(
+                        resource.value.upper(),
+                        True,
+                        text_color,
+                    )
+
+                    self.screen.blit(
+                        text,
+                        text.get_rect(center=rect.center),
+                    )
+
+                    x += 50
