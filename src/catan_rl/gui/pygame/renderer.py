@@ -536,7 +536,7 @@ class PygameRenderer:
 
         scale = min(
             costs_width / 310,
-            self.screen.get_height() / 275,
+            self.screen.get_height() / 560,
         )
 
         def scaled(value):

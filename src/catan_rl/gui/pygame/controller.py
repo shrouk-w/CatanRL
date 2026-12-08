@@ -8,6 +8,12 @@ from ...game_core.enums import ActionType
 from .geometry import BoardGeometry
 from .renderer import PygameRenderer
 
+from ...agents.agent_registry import AgentRegistry
+from ...game_core.enums import GamePhase
+
+from .menu import MainMenu
+from .simulation_panel import SimulationPanel
+
 
 class PygameController:
 
@@ -15,8 +21,8 @@ class PygameController:
     HEIGHT = 1000
     FPS = 60
 
-    def __init__(self, game: Game) -> None:
-        self.game = game
+    def __init__(self) -> None:
+        self.registry = AgentRegistry()
 
     def run(self) -> None:
 
@@ -29,60 +35,29 @@ class PygameController:
 
         pygame.display.set_caption("CatanRL")
 
-        clock = pygame.time.Clock()
-
-        renderer = self._create_renderer(screen)
-
         running = True
 
         while running:
 
-            for event in pygame.event.get():
+            menu = MainMenu(self.registry)
 
-                if event.type == pygame.QUIT:
-                    running = False
+            selection = menu.run(screen)
 
-                elif event.type == pygame.VIDEORESIZE:
-                    renderer = self._create_renderer(screen)
+            if selection is None:
+                break
 
-                elif event.type == pygame.MOUSEBUTTONDOWN:
+            self.game, self.agents = selection
 
-                    if event.button == 1:
-                        self._handle_click(
-                            event.pos, renderer
-                        )
-
-            actions = self.game.get_legal_actions()
-
-            hovered_action = self._find_hovered_action(
-                pygame.mouse.get_pos(),
-                actions,
-                renderer.geometry,
-            )
-
-            renderer.render(
-                self.game.state,
-                actions,
-                hovered_action,
-            )
-
-            pygame.display.flip()
-            clock.tick(self.FPS)
+            running = self._run_game(screen)
 
         pygame.quit()
 
     def _handle_click(self, position, renderer):
 
-        panel = renderer.panel
-
-        if (
-            panel.restart_rect is not None
-            and panel.restart_rect.collidepoint(position)
-        ):
-            self.game = Game(config=self.game.config)
-            panel.restart_rect = None
-            panel.buttons.clear()
+        if not self._is_human_turn():
             return
+
+        panel = renderer.panel
 
         actions = self.game.get_legal_actions()
 
@@ -104,7 +79,9 @@ class PygameController:
             )
 
         if action is not None and action in actions:
+
             self.game.apply_action(action)
+
             panel.buttons.clear()
             
     def _create_renderer(
@@ -228,7 +205,11 @@ class PygameController:
 
             elif (
                 distance == closest_distance
-                and action.action_type == ActionType.BUILD_CITY
+                and 
+                action.action_type in (
+                    ActionType.BUILD_SETTLEMENT,
+                    ActionType.BUILD_CITY,
+)
             ):
                 closest_action = action
 
@@ -248,3 +229,196 @@ class PygameController:
             dx <= sqrt(3) / 2 * size
             and dy <= size - dx / sqrt(3)
         )
+
+    def _run_game(
+        self,
+        screen: pygame.Surface,
+    ) -> bool:
+
+        clock = pygame.time.Clock()
+
+        renderer = self._create_renderer(screen)
+
+        simulation_panel = SimulationPanel()
+
+        last_action_time = pygame.time.get_ticks()
+
+        while True:
+
+            step_requested = False
+
+            for event in pygame.event.get():
+
+                if event.type == pygame.QUIT:
+                    return False
+
+                elif event.type == pygame.VIDEORESIZE:
+
+                    renderer = self._create_renderer(screen)
+
+                    simulation_panel.buttons.clear()
+
+                elif event.type == pygame.KEYDOWN:
+
+                    match event.key:
+
+                        case pygame.K_ESCAPE:
+                            return True
+
+                        case pygame.K_SPACE:
+                            simulation_panel.paused = (
+                                not simulation_panel.paused
+                            )
+
+                        case pygame.K_RIGHT:
+
+                            if simulation_panel.paused:
+                                step_requested = True
+
+                        case pygame.K_UP:
+                            simulation_panel.change_speed(1)
+
+                        case pygame.K_DOWN:
+                            simulation_panel.change_speed(-1)
+
+                elif event.type == pygame.MOUSEBUTTONDOWN:
+
+                    if event.button != 1:
+                        continue
+
+                    command = simulation_panel.get_command(
+                        event.pos
+                    )
+
+                    match command:
+
+                        case "menu":
+                            return True
+
+                        case "pause":
+                            simulation_panel.paused = (
+                                not simulation_panel.paused
+                            )
+
+                        case "slower":
+                            simulation_panel.change_speed(-1)
+
+                        case "faster":
+                            simulation_panel.change_speed(1)
+
+                        case "step":
+                            step_requested = True
+
+                        case None:
+
+                            restart_rect = renderer.panel.restart_rect
+
+                            if (
+                                self.game.state.phase == GamePhase.FINISHED
+                                and restart_rect is not None
+                                and restart_rect.collidepoint(event.pos)
+                            ):
+                                return True
+
+                            costs_width = int(
+                                screen.get_width() * 0.19
+                            )
+
+                            if event.pos[0] < costs_width:
+                                continue
+
+                            if self._is_human_turn():
+
+                                self._handle_click(
+                                    event.pos,
+                                    renderer,
+                                )
+
+                                last_action_time = (
+                                    pygame.time.get_ticks()
+                                )
+
+            current_time = pygame.time.get_ticks()
+
+            elapsed = current_time - last_action_time
+
+            if (
+                self.game.state.phase != GamePhase.FINISHED
+                and not self._is_human_turn()
+            ):
+
+                if step_requested:
+
+                    self._perform_agent_action()
+
+                    last_action_time = pygame.time.get_ticks()
+
+                elif not simulation_panel.paused:
+
+                    if simulation_panel.unlimited:
+
+                        for _ in range(1000):
+
+                            if self.game.state.phase == GamePhase.FINISHED:
+                                break
+
+                            if self._is_human_turn():
+                                break
+
+                            self._perform_agent_action()
+
+                        last_action_time = pygame.time.get_ticks()
+
+                    elif elapsed >= simulation_panel.delay_ms:
+
+                        self._perform_agent_action()
+
+                        last_action_time = pygame.time.get_ticks()
+
+            actions = self.game.get_legal_actions()
+
+            hovered_action = None
+
+            if self._is_human_turn():
+
+                hovered_action = self._find_hovered_action(
+                    pygame.mouse.get_pos(),
+                    actions,
+                    renderer.geometry,
+                )
+
+            renderer.render(
+                self.game.state,
+                actions,
+                hovered_action,
+            )
+
+            simulation_panel.render(screen)
+
+            pygame.display.flip()
+
+            clock.tick(self.FPS)
+
+    def _is_human_turn(self) -> bool:
+
+        player_id = self.game.state.current_player_id
+
+        return self.agents[player_id] is None
+
+    def _perform_agent_action(self) -> None:
+
+        state = self.game.state
+
+        agent = self.agents[state.current_player_id]
+
+        if agent is None:
+            return
+
+        actions = self.game.get_legal_actions()
+
+        action = agent.choose_action(
+            state,
+            actions,
+        )
+
+        self.game.apply_action(action)
