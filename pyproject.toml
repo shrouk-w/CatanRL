@@ -8,6 +8,9 @@ authors = [
 ]
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "gymnasium>=1.4.0",
+    "numpy>=2.5.5",
+    "pettingzoo>=1.28.0",
     "pygame>=2.6.1",
 ]
 
