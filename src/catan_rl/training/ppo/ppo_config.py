@@ -17,6 +17,7 @@ def create_ppo_config(
     train_batch_size: int = 4096,
     minibatch_size: int = 256,
     num_epochs: int = 10,
+    history_directory: str | None = None,
 ) -> PPOConfig:
 
     register_env(
@@ -30,6 +31,7 @@ def create_ppo_config(
             env="catan",
             env_config={
                 "max_actions": 10000,
+                "history_directory": history_directory,
             },
         )
         .framework("torch")

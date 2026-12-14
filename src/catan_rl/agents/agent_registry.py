@@ -10,6 +10,8 @@ from .random_agent import RandomAgent
 from .heuristic.heuristic_agent import HeuristicAgent
 from .heuristic.strategy import BALANCED, EXPANSION, CITY
 
+from .ppo_agent import PPOAgent
+
 
 @dataclass(frozen=True, slots=True)
 class AgentOption:
@@ -33,9 +35,9 @@ class AgentRegistry:
 
         self.options: list[AgentOption] = []
 
-        self.model_loaders: dict[
-            str, Callable[[Path, int | None], Agent]
-        ] = {}
+        self.model_loaders = {
+            "ppo": PPOAgent,
+        }
 
         self.refresh()
 
