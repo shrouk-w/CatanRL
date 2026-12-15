@@ -11,6 +11,8 @@ from catan_rl.training.ppo.ppo_config import (
     create_ppo_config,
 )
 
+from catan_rl.training.training_logger import TrainingLogger
+
 
 def print_metrics(result: dict) -> None:
 
@@ -64,6 +66,60 @@ def print_metrics(result: dict) -> None:
     )
 
     print(f"Steps per second: {steps_per_second:.2f}")
+
+
+def extract_metrics(
+    result: dict,
+) -> dict[str, int | float]:
+
+    env_metrics = result["env_runners"]
+
+    learner_metrics = (
+        result["learners"]["shared_policy"]
+    )
+
+    return {
+        "environment_steps": int(
+            env_metrics["num_env_steps_sampled_lifetime"]
+        ),
+
+        "completed_episodes": int(
+            env_metrics["num_episodes_lifetime"]
+        ),
+
+        "mean_episode_length": env_metrics.get(
+            "episode_len_mean",
+            float("nan"),
+        ),
+
+        "mean_episode_return": env_metrics.get(
+            "episode_return_mean",
+            float("nan"),
+        ),
+
+        "policy_loss": learner_metrics["policy_loss"],
+
+        "value_loss": learner_metrics["vf_loss"],
+
+        "total_loss": learner_metrics["total_loss"],
+
+        "entropy": learner_metrics["entropy"],
+
+        "kl_divergence": learner_metrics["mean_kl_loss"],
+
+        "value_explained_variance": (
+            learner_metrics["vf_explained_var"]
+        ),
+
+        "iteration_time": result["time_this_iter_s"],
+
+        "total_time": result["time_total_s"],
+
+        "steps_per_second": (
+            env_metrics["num_env_steps_sampled"]
+            / result["time_this_iter_s"]
+        ),
+    }
 
 
 def main():
@@ -120,7 +176,13 @@ def main():
 
     algorithm = None
 
+    logger = None
+
     try:
+
+        logger = TrainingLogger(
+            Path("results") / args.run_name
+        )
 
         config = create_ppo_config(
             workers=4,
@@ -147,6 +209,11 @@ def main():
             print_metrics(result)
 
             iteration = result["training_iteration"]
+
+            logger.log(
+                iteration=iteration,
+                metrics=extract_metrics(result),
+            )
 
             if (
                 iteration % args.checkpoint_interval == 0
@@ -191,6 +258,9 @@ def main():
                 print(f"Historical model added: {historical_path}")
 
     finally:
+
+        if logger is not None:
+            logger.close()
 
         if algorithm is not None:
             algorithm.stop()
