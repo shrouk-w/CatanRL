@@ -13,6 +13,14 @@ from catan_rl.training.ppo.ppo_config import (
 
 from catan_rl.training.training_logger import TrainingLogger
 
+from catan_rl.training.evaluation.training_evaluator import (
+    TrainingEvaluator,
+)
+
+from itertools import count
+
+from catan_rl.training.experiment_state import ExperimentState
+
 
 def print_metrics(result: dict) -> None:
 
@@ -127,15 +135,56 @@ def main():
     parser = argparse.ArgumentParser()
 
     parser.add_argument(
+        "--min-iterations",
+        type=int,
+        default=2000,
+    )
+
+    parser.add_argument(
+        "--patience",
+        type=int,
+        default=10,
+    )
+
+    parser.add_argument(
+        "--disable-early-stopping",
+        action="store_true",
+    )
+
+    parser.add_argument(
+        "--warmup-iterations",
+        type=int,
+        default=1000,
+    )
+
+    parser.add_argument(
+        "--evaluation-seeds",
+        type=int,
+        default=100,
+    )
+
+    parser.add_argument(
+        "--evaluation-workers",
+        type=int,
+        default=8,
+    )
+
+    parser.add_argument(
+        "--min-improvement",
+        type=float,
+        default=0.03,
+    )
+
+    parser.add_argument(
         "--iterations",
         type=int,
-        default=5,
+        default=None,
     )
 
     parser.add_argument(
         "--checkpoint-interval",
         type=int,
-        default=5,
+        default=250,
     )
 
     parser.add_argument(
@@ -151,6 +200,30 @@ def main():
     )
 
     args = parser.parse_args()
+
+    if args.iterations is not None and args.iterations <= 0:
+        parser.error("Iterations must be positive")
+
+    if args.checkpoint_interval <= 0:
+        parser.error("Checkpoint interval must be positive")
+
+    if args.patience <= 0:
+        parser.error("Patience must be positive")
+
+    if args.min_iterations < 0:
+        parser.error("Minimum iterations cannot be negative")
+
+    if args.evaluation_seeds <= 0:
+        parser.error("Evaluation seeds must be positive")
+
+    if args.evaluation_workers <= 0:
+        parser.error("Evaluation workers must be positive")
+
+    if not 0 <= args.min_improvement <= 1:
+        parser.error("Minimum improvement must be between 0 and 1")
+
+    if args.warmup_iterations < 3 * args.checkpoint_interval:
+        parser.error("Warmup must allow at least three checkpoints")
 
     parser = argparse.ArgumentParser()
 
@@ -172,7 +245,79 @@ def main():
         exist_ok=True,
     )
 
-    ray.init()
+    results_directory = (
+        Path("results") / args.run_name
+    ).resolve()
+
+    experiment = ExperimentState(
+        results_directory
+    )
+
+    experiment_config = {
+        "algorithm": "ppo",
+        "architecture": "mlp",
+
+        "training": {
+            "workers": 16,
+            "train_batch_size": 4096,
+            "minibatch_size": 256,
+            "num_epochs": 10,
+            "hidden_size": 256,
+            "learning_rate": 3e-4,
+            "gamma": 0.99,
+            "gae_lambda": 0.95,
+            "clip_param": 0.2,
+            "entropy_coeff": 0.01,
+            "vf_loss_coeff": 1.0,
+            "seed": 42,
+            "max_actions": 10000,
+        },
+
+        "self_play": {
+            "current": 0.40,
+            "historical": 0.30,
+            "heuristic": 0.25,
+            "random": 0.05,
+            "guaranteed_current_players": 1,
+        },
+
+        "evaluation": {
+            "interval": args.checkpoint_interval,
+            "warmup_iterations": args.warmup_iterations,
+            "seed_start": 10000,
+            "seed_count": args.evaluation_seeds,
+            "workers": args.evaluation_workers,
+            "elite_pool_size": 3,
+            "min_improvement": args.min_improvement,
+        },
+
+        "early_stopping": {
+            "min_iterations": args.min_iterations,
+            "patience": args.patience,
+            "disabled": args.disable_early_stopping,
+        },
+    }
+
+    if args.resume is None and experiment.state_path.exists():
+
+        raise ValueError(
+            "Experiment already exists. Use --resume"
+        )
+
+    experiment.save_config(
+        experiment_config
+    )
+
+    ray.init(
+        runtime_env={
+            "excludes": [
+                "/checkpoints/",
+                "/history/",
+                "/results/",
+                "/models/",
+            ],
+        },
+    )
 
     algorithm = None
 
@@ -184,8 +329,19 @@ def main():
             Path("results") / args.run_name
         )
 
+        evaluator = TrainingEvaluator(
+            history_directory=history_directory,
+            results_directory=(
+                Path("results") / args.run_name
+            ),
+            warmup_iterations=args.warmup_iterations,
+            seed_count=args.evaluation_seeds,
+            workers=args.evaluation_workers,
+            min_improvement=args.min_improvement,
+        )
+
         config = create_ppo_config(
-            workers=4,
+            workers=16,
             train_batch_size=4096,
             minibatch_size=256,
             num_epochs=10,
@@ -202,7 +358,40 @@ def main():
 
             print(f"Restored checkpoint: {args.resume}")
 
-        for index in range(args.iterations):
+        evaluations_without_improvement = 0
+
+        if args.resume is not None:
+
+            state = experiment.load_state()
+
+            expected_checkpoint = (
+                checkpoint_directory
+                / f"iteration_{state['iteration']:06d}"
+            )
+
+            if args.resume.resolve() != expected_checkpoint:
+
+                raise ValueError(
+                    "Checkpoint does not match experiment state"
+                )
+
+            evaluations_without_improvement = (
+                state["evaluations_without_improvement"]
+            )
+
+            print(
+                f"Restored patience: "
+                f"{evaluations_without_improvement}"
+                f"/{args.patience}"
+            )
+
+        iterations = (
+            count()
+            if args.iterations is None
+            else range(args.iterations)
+        )
+
+        for index in iterations:
 
             result = algorithm.train()
 
@@ -217,7 +406,10 @@ def main():
 
             if (
                 iteration % args.checkpoint_interval == 0
-                or index == args.iterations - 1
+                or (
+                    args.iterations is not None
+                    and index == args.iterations - 1
+                )
             ):
 
                 checkpoint_path = (
@@ -256,6 +448,42 @@ def main():
                     temporary_model_path.rename(historical_path)
 
                 print(f"Historical model added: {historical_path}")
+
+                evaluation_result = evaluator.evaluate(
+                    iteration=iteration,
+                    model_path=historical_path,
+                )
+
+                if evaluation_result is True:
+
+                    evaluations_without_improvement = 0
+
+                elif evaluation_result is False:
+
+                    evaluations_without_improvement += 1
+
+                print(
+                    f"Evaluations without improvement: "
+                    f"{evaluations_without_improvement}"
+                    f"/{args.patience}"
+                )
+
+                experiment.save_state(
+                    iteration=iteration,
+                    evaluations_without_improvement=(
+                        evaluations_without_improvement
+                    ),
+                )
+
+                if (
+                    not args.disable_early_stopping
+                    and iteration >= args.min_iterations
+                    and evaluations_without_improvement >= args.patience
+                ):
+
+                    print("Early stopping: no historical improvement")
+
+                    break
 
     finally:
 
