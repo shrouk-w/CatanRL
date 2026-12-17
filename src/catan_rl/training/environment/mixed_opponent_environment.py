@@ -19,7 +19,7 @@ from .catan_environment import CatanEnvironment
 
 from pathlib import Path
 
-from ...agents.ppo_agent import PPOAgent
+from ...agents.model_loader import load_model_agent
 from ..self_play.historical_pool import HistoricalPool
 
 
@@ -139,7 +139,7 @@ class MixedOpponentEnvironment(MultiAgentEnv):
                     self.rng
                 )
 
-                return PPOAgent(
+                return load_model_agent(
                     model_path=model_path,
                     seed=seed,
                 )

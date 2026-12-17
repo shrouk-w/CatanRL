@@ -7,7 +7,7 @@ from time import perf_counter
 
 import torch
 
-from ...agents.ppo_agent import PPOAgent
+from ...agents.model_loader import load_model_agent
 from ...agents.random_agent import RandomAgent
 from ...agents.heuristic.heuristic_agent import HeuristicAgent
 from ...agents.heuristic.strategy import (
@@ -103,7 +103,7 @@ def evaluate_game(
 
     game = Game(seed=seed)
 
-    model = PPOAgent(
+    model = load_model_agent(
         model_path=model_path,
         seed=seed * 100,
     )

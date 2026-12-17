@@ -9,7 +9,7 @@ from concurrent.futures import ProcessPoolExecutor
 from itertools import permutations
 from multiprocessing import get_context
 
-from ...agents.ppo_agent import PPOAgent
+from ...agents.ppo_agent import load_model_agent
 from ...game_core.game import Game
 from ..simulation.game_runner import GameRunner
 
@@ -82,7 +82,7 @@ def run_historical_game(
     game = Game(seed=seed)
 
     agents = tuple(
-        PPOAgent(
+        load_model_agent(
             model_path=model_paths[index],
             seed=seed * 100 + index,
         )
