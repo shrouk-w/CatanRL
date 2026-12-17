@@ -143,18 +143,12 @@ def main():
     parser.add_argument(
         "--patience",
         type=int,
-        default=10,
+        default=20,
     )
 
     parser.add_argument(
         "--disable-early-stopping",
         action="store_true",
-    )
-
-    parser.add_argument(
-        "--warmup-iterations",
-        type=int,
-        default=1000,
     )
 
     parser.add_argument(
@@ -172,7 +166,7 @@ def main():
     parser.add_argument(
         "--min-improvement",
         type=float,
-        default=0.03,
+        default=0.005,
     )
 
     parser.add_argument(
@@ -221,11 +215,6 @@ def main():
 
     if not 0 <= args.min_improvement <= 1:
         parser.error("Minimum improvement must be between 0 and 1")
-
-    if args.warmup_iterations < 3 * args.checkpoint_interval:
-        parser.error("Warmup must allow at least three checkpoints")
-
-    parser = argparse.ArgumentParser()
 
     checkpoint_directory = (
         Path("checkpoints") / args.run_name
@@ -283,12 +272,14 @@ def main():
 
         "evaluation": {
             "interval": args.checkpoint_interval,
-            "warmup_iterations": args.warmup_iterations,
             "seed_start": 10000,
             "seed_count": args.evaluation_seeds,
             "workers": args.evaluation_workers,
             "elite_pool_size": 3,
             "min_improvement": args.min_improvement,
+            "historical_min_improvement": 0.03,
+            "baseline_threshold": 0.90,
+            "scenario_weights": TrainingEvaluator.SCENARIO_WEIGHTS,
         },
 
         "early_stopping": {
@@ -331,13 +322,12 @@ def main():
 
         evaluator = TrainingEvaluator(
             history_directory=history_directory,
-            results_directory=(
-                Path("results") / args.run_name
-            ),
-            warmup_iterations=args.warmup_iterations,
+            results_directory=results_directory,
             seed_count=args.evaluation_seeds,
             workers=args.evaluation_workers,
             min_improvement=args.min_improvement,
+            historical_min_improvement=0.03,
+            baseline_threshold=0.90,
         )
 
         config = create_ppo_config(
@@ -363,6 +353,8 @@ def main():
         if args.resume is not None:
 
             state = experiment.load_state()
+
+            evaluator.best_baseline_score = state["best_baseline_score"]
 
             expected_checkpoint = (
                 checkpoint_directory
@@ -462,6 +454,19 @@ def main():
 
                     evaluations_without_improvement += 1
 
+                logger.log_evaluation(
+                    iteration=iteration,
+                    metrics={
+                        **evaluator.last_metrics,
+                        "evaluations_without_improvement": (
+                            evaluations_without_improvement
+                        ),
+                        "stage": (
+                            2 if evaluator.elite_pool.initialized else 1
+                        ),
+                    },
+                )
+
                 print(
                     f"Evaluations without improvement: "
                     f"{evaluations_without_improvement}"
@@ -473,6 +478,7 @@ def main():
                     evaluations_without_improvement=(
                         evaluations_without_improvement
                     ),
+                    best_baseline_score=evaluator.best_baseline_score,
                 )
 
                 if (
@@ -481,7 +487,7 @@ def main():
                     and evaluations_without_improvement >= args.patience
                 ):
 
-                    print("Early stopping: no historical improvement")
+                    print("Early stopping: no evaluation improvement")
 
                     break
 

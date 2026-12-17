@@ -31,6 +31,7 @@ class EvaluationLogger:
         iteration: int,
         model_path: Path,
         results: list[EvaluationResult],
+        weighted_score: float,
     ) -> float:
 
         average_win_rate = (
@@ -67,6 +68,7 @@ class EvaluationLogger:
             )
 
         baseline["average_win_rate"] = average_win_rate
+        baseline["weighted_win_rate"] = weighted_score
 
         self._update_metadata(
             model_path,

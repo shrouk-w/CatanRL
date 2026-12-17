@@ -45,6 +45,7 @@ class ExperimentState:
         self,
         iteration: int,
         evaluations_without_improvement: int,
+        best_baseline_score: float | None,
     ) -> None:
 
         state = {
@@ -52,6 +53,7 @@ class ExperimentState:
             "evaluations_without_improvement": (
                 evaluations_without_improvement
             ),
+            "best_baseline_score": best_baseline_score,
         }
 
         self._write_json(

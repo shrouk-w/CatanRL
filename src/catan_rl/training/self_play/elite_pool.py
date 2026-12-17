@@ -53,7 +53,7 @@ class ElitePool:
                 metadata
                 .get("evaluation", {})
                 .get("baseline", {})
-                .get("average_win_rate")
+                .get("weighted_win_rate")
             )
 
             if score is not None:

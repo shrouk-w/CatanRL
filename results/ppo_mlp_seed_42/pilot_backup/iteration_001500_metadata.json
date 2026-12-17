@@ -1,0 +1,37 @@
+{
+    "name": "iteration_001500",
+    "algorithm": "ppo",
+    "architecture": "mlp",
+    "weights": "weights.pt",
+    "observation_size": 1143,
+    "hidden_size": 256,
+    "action_count": 221,
+    "source_checkpoint": "iteration_001500",
+    "evaluation": {
+        "baseline": {
+            "random": 0.765,
+            "balanced": 0.0125,
+            "expansion": 0.0075,
+            "city": 0.0275,
+            "mixed": 0.0125,
+            "average_win_rate": 0.165
+        },
+        "historical": {
+            "win_rate": 0.29333333333333333,
+            "opponents": [
+                "iteration_000750",
+                "iteration_001000",
+                "iteration_001250"
+            ],
+            "results": {
+                "iteration_001500": 0.29333333333333333,
+                "iteration_000750": 0.19125,
+                "iteration_001000": 0.22541666666666665,
+                "iteration_001250": 0.2875
+            },
+            "weakest_opponent": "iteration_000750",
+            "improvement": 0.10208333333333333,
+            "accepted": true
+        }
+    }
+}

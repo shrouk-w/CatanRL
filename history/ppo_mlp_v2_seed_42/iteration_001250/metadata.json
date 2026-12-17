@@ -1,0 +1,21 @@
+{
+    "name": "iteration_001250",
+    "algorithm": "ppo",
+    "architecture": "mlp",
+    "weights": "weights.pt",
+    "observation_size": 1143,
+    "hidden_size": 256,
+    "action_count": 221,
+    "source_checkpoint": "iteration_001250",
+    "evaluation": {
+        "baseline": {
+            "random": 0.7875,
+            "balanced": 0.0025,
+            "expansion": 0.005,
+            "city": 0.025,
+            "mixed": 0.0125,
+            "average_win_rate": 0.1665,
+            "weighted_win_rate": 0.0885
+        }
+    }
+}

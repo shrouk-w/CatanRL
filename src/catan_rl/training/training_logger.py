@@ -81,6 +81,22 @@ class TrainingLogger:
 
         self.writer.flush()
 
+    def log_evaluation(
+        self,
+        iteration: int,
+        metrics: dict[str, int | float],
+    ) -> None:
+
+        for name, value in metrics.items():
+
+            self.writer.add_scalar(
+                f"evaluation/{name}",
+                value,
+                iteration,
+            )
+
+        self.writer.flush()
+
     def close(self) -> None:
 
         self.writer.close()

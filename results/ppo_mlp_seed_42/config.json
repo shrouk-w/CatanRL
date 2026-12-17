@@ -25,16 +25,24 @@
     },
     "evaluation": {
         "interval": 250,
-        "warmup_iterations": 1000,
         "seed_start": 10000,
         "seed_count": 100,
         "workers": 8,
         "elite_pool_size": 3,
-        "min_improvement": 0.03
+        "min_improvement": 0.005,
+        "historical_min_improvement": 0.03,
+        "baseline_threshold": 0.9,
+        "scenario_weights": {
+            "random": 0.1,
+            "balanced": 0.25,
+            "expansion": 0.2,
+            "city": 0.2,
+            "mixed": 0.25
+        }
     },
     "early_stopping": {
         "min_iterations": 2000,
-        "patience": 10,
+        "patience": 20,
         "disabled": false
     }
 }

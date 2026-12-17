@@ -14,7 +14,8 @@
             "expansion": 0.01,
             "city": 0.0325,
             "mixed": 0.03,
-            "average_win_rate": 0.1805
+            "average_win_rate": 0.1805,
+            "weighted_win_rate": 0.09975
         },
         "historical": {
             "win_rate": 0.24958333333333332,

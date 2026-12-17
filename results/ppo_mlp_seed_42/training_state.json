@@ -1,4 +1,5 @@
 {
-    "iteration": 11250,
-    "evaluations_without_improvement": 10
+    "iteration": 15750,
+    "evaluations_without_improvement": 20,
+    "best_baseline_score": 0.130625
 }
