@@ -1,0 +1,57 @@
+{
+    "algorithm": "dqn",
+    "architecture": "mlp",
+    "training": {
+        "workers": 16,
+        "train_batch_size": 256,
+        "steps_per_iteration": 4096,
+        "hidden_size": 256,
+        "learning_rate": 0.0003,
+        "gamma": 0.99,
+        "seed": 42,
+        "max_actions": 10000,
+        "replay_buffer_capacity": 50000,
+        "learning_starts": 10000,
+        "target_network_update_freq": 4096,
+        "training_intensity": 1.0,
+        "initial_epsilon": 1.0,
+        "final_epsilon": 0.05,
+        "epsilon_timesteps": 1000000,
+        "prioritized_replay_alpha": 0.6,
+        "prioritized_replay_beta": 0.4,
+        "store_buffer_in_checkpoints": true,
+        "dueling": false,
+        "double_q": false,
+        "num_atoms": 1,
+        "n_step": 1
+    },
+    "self_play": {
+        "current": 0.4,
+        "historical": 0.3,
+        "heuristic": 0.25,
+        "random": 0.05,
+        "guaranteed_current_players": 1
+    },
+    "evaluation": {
+        "interval": 250,
+        "seed_start": 10000,
+        "seed_count": 100,
+        "workers": 8,
+        "elite_pool_size": 3,
+        "min_improvement": 0.005,
+        "historical_min_improvement": 0.03,
+        "baseline_threshold": 0.9,
+        "scenario_weights": {
+            "random": 0.1,
+            "balanced": 0.25,
+            "expansion": 0.2,
+            "city": 0.2,
+            "mixed": 0.25
+        }
+    },
+    "early_stopping": {
+        "min_iterations": 2000,
+        "patience": 20,
+        "disabled": false
+    }
+}

@@ -4,9 +4,11 @@ from pathlib import Path
 from .agent import Agent
 from .ppo_agent import PPOAgent
 
+from .dqn_agent import DQNAgent
 
 MODEL_LOADERS = {
     "ppo": PPOAgent,
+    "dqn": DQNAgent,
 }
 
 

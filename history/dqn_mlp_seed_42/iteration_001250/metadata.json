@@ -1,0 +1,21 @@
+{
+    "name": "iteration_001250",
+    "algorithm": "dqn",
+    "architecture": "mlp",
+    "weights": "weights.pt",
+    "observation_size": 1143,
+    "hidden_size": 256,
+    "action_count": 221,
+    "source_checkpoint": "iteration_001250",
+    "evaluation": {
+        "baseline": {
+            "random": 0.515,
+            "balanced": 0.0,
+            "expansion": 0.0,
+            "city": 0.005,
+            "mixed": 0.0,
+            "average_win_rate": 0.10400000000000001,
+            "weighted_win_rate": 0.052500000000000005
+        }
+    }
+}

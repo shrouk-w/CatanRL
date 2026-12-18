@@ -9,7 +9,7 @@ from concurrent.futures import ProcessPoolExecutor
 from itertools import permutations
 from multiprocessing import get_context
 
-from ...agents.ppo_agent import load_model_agent
+from ...agents.model_loader import load_model_agent
 from ...game_core.game import Game
 from ..simulation.game_runner import GameRunner
 
