@@ -2,6 +2,10 @@ from catan_rl.game_core.game import Game
 from catan_rl.game_core.enums import ResourceType
 from catan_rl.game_core.ids import PlayerId
 
+from random import Random
+
+from catan_rl.game_core.enums import GamePhase
+
 
 def test_copy_shares_immutable_objects(started_game):
     original = started_game
@@ -128,3 +132,69 @@ def test_rng_copy():
     ]
 
     assert copied_results == original_results
+
+
+
+def test_from_state_has_independent_rng(started_game):
+
+    simulation = Game.from_state(
+        state=started_game.state,
+        seed=123,
+        config=started_game.config,
+    )
+
+    assert simulation.state is not started_game.state
+
+    assert simulation.state.board is (
+        started_game.state.board
+    )
+
+    assert simulation.rng is not started_game.rng
+
+    assert simulation.rng.getstate() == (
+        Random(123).getstate()
+    )
+
+def test_simulated_dice_roll(started_game):
+
+    simulation = Game.from_state(
+        state=started_game.state,
+        seed=123,
+    )
+
+    rng_state = simulation.rng.getstate()
+
+    simulation.apply_action(
+        simulation.get_legal_actions()[0],
+        dice_values=(3, 5),
+    )
+
+    assert simulation.state.last_dice_roll == 8
+
+    assert simulation.state.last_dice_values == (3, 5)
+
+    assert simulation.state.phase == GamePhase.MAIN
+
+    assert simulation.rng.getstate() == rng_state
+
+    assert started_game.state.phase == (
+        GamePhase.ROLL_DICE
+    )
+
+def test_simulated_robber_roll(started_game):
+
+    simulation = Game.from_state(
+        state=started_game.state,
+        seed=123,
+    )
+
+    simulation.apply_action(
+        simulation.get_legal_actions()[0],
+        dice_values=(3, 4),
+    )
+
+    assert simulation.state.last_dice_roll == 7
+
+    assert simulation.state.phase == (
+        GamePhase.MOVE_ROBBER
+    )

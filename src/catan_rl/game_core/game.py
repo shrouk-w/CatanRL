@@ -43,6 +43,27 @@ class Game:
 
         self.state = self._create_initial_state(seed)
 
+    @classmethod
+    def from_state(
+        cls,
+        state: GameState,
+        seed: int | None = None,
+        config: GameConfig | None = None,
+    ) -> "Game":
+
+        game = cls.__new__(cls)
+
+        game.config = (
+            config if config is not None
+            else GameConfig()
+        )
+
+        game.state = state.copy()
+
+        game.rng = Random(seed)
+
+        return game
+
     def _create_initial_state(self, seed: int | None) -> GameState:
 
         board = Game._board_generator.generate_board(
@@ -97,10 +118,23 @@ class Game:
             case _:
                 return []
 
-    def apply_action(self, action: Action) -> None:
+    def apply_action(
+        self,
+        action: Action,
+        *,
+        dice_values: tuple[int, int] | None = None,
+    ) -> None:
 
         if action not in self.get_legal_actions():
             raise ValueError(f"Illegal action: {action}")
+
+        if (
+            dice_values is not None
+            and action.action_type != ActionType.ROLL_DICE
+        ):
+            raise ValueError(
+                "Dice values require a roll dice action"
+            )
 
         match self.state.phase:
 
@@ -111,7 +145,7 @@ class Game:
                 SetupRules.apply_road(self.state, action)
 
             case GamePhase.ROLL_DICE:
-                self._roll_dice()
+                self._roll_dice(dice_values)
 
             case GamePhase.MOVE_ROBBER:
                 RobberRules.apply_move(self.state, action)
@@ -152,20 +186,46 @@ class Game:
             case _:
                 raise ValueError(f"Unsupported main action: {action}")
 
-    def _roll_dice(self) -> None:
+    def _roll_dice(
+        self,
+        dice_values: tuple[int, int] | None = None,
+    ) -> None:
 
-        dice1 = self.rng.randint(1, 6)
-        dice2 = self.rng.randint(1, 6)
+        if dice_values is None:
+
+            dice1 = self.rng.randint(1, 6)
+            dice2 = self.rng.randint(1, 6)
+
+        else:
+
+            dice1, dice2 = dice_values
+
+            if not (
+                1 <= dice1 <= 6
+                and 1 <= dice2 <= 6
+            ):
+                raise ValueError("Invalid dice values")
 
         roll = dice1 + dice2
 
-        self.state.last_dice_values = (dice1, dice2)
+        self.state.last_dice_values = (
+            dice1,
+            dice2,
+        )
+
         self.state.last_dice_roll = roll
 
         if roll == 7:
+
             self.state.phase = GamePhase.MOVE_ROBBER
+
         else:
-            ProductionRules.produce(self.state, roll)
+
+            ProductionRules.produce(
+                self.state,
+                roll,
+            )
+
             self.state.phase = GamePhase.MAIN
 
     def _end_turn(self) -> None:
