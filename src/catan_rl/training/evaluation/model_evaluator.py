@@ -196,7 +196,7 @@ class ModelEvaluator:
                     executor.map(
                         run_game,
                         tasks,
-                        chunksize=4,
+                        chunksize=1,
                     ),
                 )
 

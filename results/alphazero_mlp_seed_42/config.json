@@ -2,12 +2,12 @@
     "algorithm": "alphazero",
     "architecture": "mlp",
     "training": {
-        "workers": 2,
-        "games_per_iteration": 2,
-        "num_simulations": 2,
-        "batch_size": 16,
-        "updates_per_iteration": 2,
-        "learning_starts": 16,
+        "workers": 16,
+        "games_per_iteration": 16,
+        "num_simulations": 256,
+        "batch_size": 256,
+        "updates_per_iteration": 16,
+        "learning_starts": 1024,
         "replay_buffer_capacity": 50000,
         "learning_rate": 0.0003,
         "hidden_size": 256,
@@ -17,7 +17,7 @@
         "dirichlet_epsilon": 0.25,
         "max_grad_norm": 5.0,
         "seed": 42,
-        "max_actions": 100,
+        "max_actions": 10000,
         "device": "cuda"
     },
     "self_play": {
@@ -28,10 +28,10 @@
         "guaranteed_current_players": 1
     },
     "evaluation": {
-        "interval": 1,
+        "interval": 50,
         "seed_start": 10000,
-        "seed_count": 0,
-        "workers": 8,
+        "seed_count": 5,
+        "workers": 16,
         "min_improvement": 0.005,
         "historical_min_improvement": 0.03,
         "baseline_threshold": 0.9,
