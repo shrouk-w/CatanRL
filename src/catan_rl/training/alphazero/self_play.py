@@ -83,7 +83,7 @@ class SelfPlayGenerator:
         num_simulations: int = 256,
         c_puct: float = 1.5,
         temperature: float = 1.0,
-        max_actions: int = 10000,
+        max_actions: int = 2000,
         game_config: GameConfig | None = None,
     ) -> None:
 

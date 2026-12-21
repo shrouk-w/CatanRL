@@ -1,3 +1,4 @@
+from ...game_core.board.board import Board
 from ...game_core.game_state import GameState
 from ...game_core.ids import PlayerId
 from ...game_core.enums import (
@@ -16,6 +17,12 @@ from .observation_features import ObservationFeatures
 class MLPObservationEncoder:
 
     SIZE = 1143
+    _LAYOUT_CACHE_SIZE = 256
+
+    def __init__(self) -> None:
+
+        self._board: Board | None = None
+        self._layouts: dict[tuple, list[float]] = {}
 
     def encode(
         self,
@@ -24,20 +31,7 @@ class MLPObservationEncoder:
         victory_points: int = 10,
     ) -> list[float]:
 
-        observation = []
-
-        observation.extend(self._encode_hexes(state))
-
-        observation.extend(
-            self._encode_vertices(state, perspective_id)
-        )
-
-        observation.extend(
-            self._encode_edges(state, perspective_id)
-        )
-
-        observation.extend(self._encode_ports(state))
-
+        observation = self._encode_board(state, perspective_id)
         observation.extend(
             self._encode_players(
                 state,
@@ -60,9 +54,43 @@ class MLPObservationEncoder:
 
         return observation
 
+    def _encode_board(
+        self, state: GameState, perspective_id: PlayerId
+    ) -> list[float]:
+
+        if self._board is not state.board:
+            self._board = state.board
+            self._hex_template = self._encode_hexes(state, include_robber=False)
+            stride = len(TerrainType) + 3
+            self._robber_slots = {
+                tile.hex_id: (index + 1) * stride - 1
+                for index, tile in enumerate(state.board.tiles)
+            }
+            self._ports = self._encode_ports(state)
+            self._layouts.clear()
+
+        observation = self._hex_template.copy()
+        robber_slot = self._robber_slots.get(state.robber_hex_id)
+        if robber_slot is not None:
+            observation[robber_slot] = 1.0
+
+        key = (perspective_id, tuple(state.buildings.items()), tuple(state.roads.items()))
+        layout = self._layouts.get(key)
+        if layout is None:
+            layout = self._encode_vertices(state, perspective_id)
+            layout.extend(self._encode_edges(state, perspective_id))
+            layout.extend(self._ports)
+            if len(self._layouts) >= self._LAYOUT_CACHE_SIZE:
+                self._layouts.clear()
+            self._layouts[key] = layout
+        observation.extend(layout)
+        return observation
+
     def _encode_hexes(
         self,
         state: GameState,
+        *,
+        include_robber: bool = True,
     ) -> list[float]:
 
         values = []
@@ -93,7 +121,7 @@ class MLPObservationEncoder:
             )
 
             values.append(
-                float(tile.hex_id == state.robber_hex_id)
+                float(include_robber and tile.hex_id == state.robber_hex_id)
             )
 
         return values

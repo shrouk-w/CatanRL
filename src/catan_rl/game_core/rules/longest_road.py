@@ -1,3 +1,5 @@
+from threading import local
+
 from ..game_state import GameState
 from ..ids import VertexId, EdgeId, PlayerId
 
@@ -6,6 +8,8 @@ class LongestRoadRules:
 
     MIN_LENGTH = 5
     BONUS_POINTS = 2
+    _CACHE_SIZE = 8192
+    _cache = local()
 
     @staticmethod
     def _dfs(
@@ -61,6 +65,30 @@ class LongestRoadRules:
         state: GameState,
         player_id: PlayerId,
     ) -> int:
+
+        cache = LongestRoadRules._cache
+        topology = state.board.topology
+        if getattr(cache, "topology", None) is not topology:
+            cache.topology = topology
+            cache.lengths = {}
+
+        key = (
+            player_id,
+            tuple(edge for edge, owner in state.roads.items() if owner == player_id),
+            tuple(vertex for vertex, building in state.buildings.items()
+                  if building.player_id != player_id),
+        )
+        length = cache.lengths.get(key)
+        if length is None:
+            length = LongestRoadRules._calculate_length(state, player_id)
+            if len(cache.lengths) >= LongestRoadRules._CACHE_SIZE:
+                cache.lengths.clear()
+            cache.lengths[key] = length
+
+        return length
+
+    @staticmethod
+    def _calculate_length(state: GameState, player_id: PlayerId) -> int:
 
         start_vertices: set[VertexId] = set()
 

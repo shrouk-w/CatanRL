@@ -1,3 +1,5 @@
+import faulthandler
+
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from itertools import repeat
@@ -20,6 +22,7 @@ from .self_play import (
 
 def initialize_worker() -> None:
 
+    faulthandler.enable()
     torch.set_num_threads(1)
 
 
@@ -66,7 +69,7 @@ class ParallelSelfPlay:
         num_simulations: int = 256,
         c_puct: float = 1.5,
         temperature: float = 1.0,
-        max_actions: int = 10000,
+        max_actions: int = 2000,
         game_config: GameConfig | None = None,
     ) -> None:
 

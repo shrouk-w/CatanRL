@@ -8,6 +8,7 @@ from ...game_core.actions.action import Action
 from ...game_core.enums import ActionType, GamePhase
 
 from .mcts_node import MCTSNode, PlayerValues
+from .policy_value_evaluator import PolicyValueEvaluator
 
 
 PositionEvaluator = Callable[
@@ -20,6 +21,8 @@ class MCTS:
 
     DIRICHLET_ALPHA = 0.3
     DIRICHLET_EPSILON = 0.25
+
+    ROLL_ACTION = Action(ActionType.ROLL_DICE)
 
     DICE_PROBABILITIES = {
         total: (6 - abs(7 - total)) / 36
@@ -72,14 +75,17 @@ class MCTS:
         if add_root_noise:
             self._add_root_noise(root)
 
+        # Keep snapshots local to this search. The returned tree holds only statistics.
+        states = {root: game.state}
+        # Only the built-in evaluator guarantees that its priors came from
+        # this exact state's legal actions. Keep validation for custom evaluators.
+        apply_action = (
+            game._apply_legal_action if type(self.evaluator) is PolicyValueEvaluator
+            else game.apply_action
+        )
         for _ in range(self.num_simulations):
 
-            simulation = Game.from_state(
-                state,
-                config=config,
-            )
-
-            self._simulate(root, simulation)
+            self._simulate(root, game, states, apply_action)
 
         return root
 
@@ -87,9 +93,12 @@ class MCTS:
         self,
         root: MCTSNode,
         game: Game,
+        states: dict[MCTSNode, GameState],
+        apply_action: Callable[..., None],
     ) -> None:
 
         node = root
+        game.state = states[root]
 
         path = [node]
 
@@ -103,32 +112,35 @@ class MCTS:
 
             if game.state.phase == GamePhase.ROLL_DICE:
 
-                node = self._handle_chance(node, game)
+                outcome, node = self._sample_chance(node)
+                first_die = max(1, outcome - 6)
+                action = self.ROLL_ACTION
+                dice_values = (first_die, outcome - first_die)
 
-                path.append(node)
+            elif not node.expanded:
 
-                continue
-
-            if not node.expanded:
-
-                values = self._expand_decision(
-                    node,
-                    game,
-                )
-
+                values = self._expand_decision(node, game)
                 break
 
-            action, node = node.select_child(
-                player_id=game.state.current_player_id,
-                c_puct=self.c_puct,
-            )
+            else:
 
-            if not isinstance(action, Action):
-                raise ValueError(
-                    "Expected decision action"
+                action, node = node.select_child(
+                    player_id=game.state.current_player_id,
+                    c_puct=self.c_puct,
                 )
+                if not isinstance(action, Action):
+                    raise ValueError("Expected decision action")
 
-            game.apply_action(action)
+                dice_values = None
+
+            next_state = states.get(node)
+            if next_state is None:
+                # Mutate only a child copy. Dice outcomes come from the MCTS RNG.
+                game.state = game.state.copy()
+                apply_action(action, dice_values=dice_values)
+                states[node] = game.state
+            else:
+                game.state = next_state
 
             path.append(node)
 
@@ -142,47 +154,31 @@ class MCTS:
         game: Game,
     ) -> PlayerValues:
 
-        priors, values = self.evaluator(game)
+        # A custom callable may use the game for its own rollout.
+        evaluation_game = (
+            game if type(self.evaluator) is PolicyValueEvaluator
+            else Game.from_state(game.state, config=game.config)
+        )
+        priors, values = self.evaluator(evaluation_game)
 
-        node.expand({
-            action: prior
-            for action, prior in priors.items()
-        })
+        node.expand(priors)
 
         return values
 
-    def _handle_chance(
+    def _sample_chance(
         self,
         node: MCTSNode,
-        game: Game,
-    ) -> MCTSNode:
+    ) -> tuple[int, MCTSNode]:
 
         if not node.expanded:
+            node.expand(self.DICE_PROBABILITIES)
 
-            node.expand({
-                total: probability
-                for total, probability
-                in self.DICE_PROBABILITIES.items()
-            })
-
-        outcome, child = node.sample_chance_child(
-            self.rng
-        )
+        outcome, child = node.sample_chance_child(self.rng)
 
         if not isinstance(outcome, int):
-            raise ValueError(
-                "Expected dice outcome"
-            )
+            raise ValueError("Expected dice outcome")
 
-        first_die = max(1, outcome - 6)
-        second_die = outcome - first_die
-
-        game.apply_action(
-            Action(ActionType.ROLL_DICE),
-            dice_values=(first_die, second_die),
-        )
-
-        return child
+        return outcome, child
 
     @staticmethod
     def _terminal_values(

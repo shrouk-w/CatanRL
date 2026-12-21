@@ -8,7 +8,8 @@ import torch
 
 from catan_rl.training.alphazero.checkpoint import (
     save_checkpoint,
-    load_checkpoint,
+    read_checkpoint,
+    restore_checkpoint,
     export_model,
 )
 
@@ -18,6 +19,14 @@ from catan_rl.training.alphazero.parallel_self_play import (
 
 from catan_rl.training.alphazero.replay_buffer import (
     ReplayBuffer,
+)
+
+from catan_rl.training.alphazero.run_state import (
+    iteration_number,
+    latest_checkpoint,
+    migrate_experiment,
+    quarantine_uncommitted,
+    restore_evaluation_files,
 )
 
 from catan_rl.training.alphazero.trainer import (
@@ -45,13 +54,21 @@ from catan_rl.training.training_logger import TrainingLogger
 from catan_rl.training.experiment_state import ExperimentState
 
 
-def parse_args():
+def parse_args(argv=None):
 
     parser = argparse.ArgumentParser()
 
     parser.add_argument("--run-name", default="alphazero_mlp")
     parser.add_argument("--iterations", type=int, default=None)
-    parser.add_argument("--resume", type=Path, default=None)
+    continuation = parser.add_mutually_exclusive_group()
+    continuation.add_argument(
+        "--resume", nargs="?", const="latest", type=Path,
+        help="Resume the latest complete checkpoint, optionally giving its path",
+    )
+    continuation.add_argument(
+        "--migrate-from", type=Path,
+        help="Copy a source checkpoint into a new run without starting training",
+    )
 
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--games-per-iteration", type=int, default=16)
@@ -66,10 +83,11 @@ def parse_args():
     parser.add_argument("--c-puct", type=float, default=1.5)
     parser.add_argument("--temperature", type=float, default=1.0)
 
-    parser.add_argument("--max-actions", type=int, default=10000)
+    parser.add_argument("--max-actions", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=42)
 
-    parser.add_argument("--checkpoint-interval", type=int, default=10)
+    parser.add_argument("--checkpoint-interval", type=int, default=5)
+    parser.add_argument("--evaluation-interval", type=int, default=50)
     parser.add_argument("--evaluation-seeds", type=int, default=5)
     parser.add_argument("--evaluation-workers", type=int, default=8)
 
@@ -87,7 +105,7 @@ def parse_args():
         default="cuda" if torch.cuda.is_available() else "cpu",
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     positive_parameters = (
         "workers",
@@ -99,6 +117,7 @@ def parse_args():
         "buffer_capacity",
         "max_actions",
         "checkpoint_interval",
+        "evaluation_interval",
         "evaluation_workers",
         "patience",
     )
@@ -107,6 +126,16 @@ def parse_args():
 
         if getattr(args, name) <= 0:
             parser.error(f"{name} must be positive")
+
+    if (
+        not args.run_name
+        or Path(args.run_name).name != args.run_name
+        or args.run_name in (".", "..")
+    ):
+        parser.error("Run name must be a single directory name")
+
+    if args.migrate_from is not None and args.iterations is not None:
+        parser.error("Migration is a standalone operation")
 
     if args.iterations is not None and args.iterations <= 0:
         parser.error("Iterations must be positive")
@@ -167,10 +196,19 @@ def run_iteration(
     generated_samples = 0
     environment_steps = 0
     truncated_games = 0
+    completed_games = 0
+    accepted_samples = 0
 
     for result in results:
 
-        replay_buffer.extend(result.samples)
+        game = result.game_result
+        if not game.truncated and game.winner_id is not None:
+            completed_games += 1
+            accepted = [
+                sample for sample in result.samples if sample.winner_index is not None
+            ]
+            replay_buffer.extend(accepted)
+            accepted_samples += len(accepted)
 
         generated_samples += len(result.samples)
 
@@ -183,7 +221,7 @@ def run_iteration(
         )
 
     print(
-        f"Generated {generated_samples} samples "
+        f"Accepted {accepted_samples} of {generated_samples} samples "
         f"in {self_play_time:.2f} s",
         flush=True,
     )
@@ -200,7 +238,7 @@ def run_iteration(
     updates = 0
     value_samples = 0
 
-    if len(replay_buffer) >= max(
+    if accepted_samples and len(replay_buffer) >= max(
         args.learning_starts,
         args.batch_size,
     ):
@@ -241,8 +279,11 @@ def run_iteration(
         "games": progress["games"],
         "environment_steps": progress["environment_steps"],
         "episodes_this_iteration": len(results),
+        "completed_games": completed_games,
         "truncated_games": truncated_games,
         "generated_samples": generated_samples,
+        "accepted_samples": accepted_samples,
+        "discarded_samples": generated_samples - accepted_samples,
         "replay_buffer_size": len(replay_buffer),
         "mean_episode_length": (
             environment_steps / len(results)
@@ -264,45 +305,8 @@ def run_iteration(
     }
 
 
-def main():
-
-    args = parse_args()
-
-    torch.manual_seed(args.seed)
-
-    checkpoint_directory = (
-        Path("checkpoints") / args.run_name
-    ).resolve()
-
-    history_directory = (
-        Path("history") / args.run_name
-    ).resolve()
-
-    results_directory = (
-        Path("results") / args.run_name
-    ).resolve()
-
-    checkpoint_directory.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
-
-    history_directory.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
-
-    experiment = ExperimentState(results_directory)
-
-    if (
-        args.resume is None
-        and experiment.config_path.exists()
-    ):
-        raise ValueError(
-            "Experiment already exists. Use --resume"
-        )
-
-    config = {
+def build_config(args):
+    return {
         "algorithm": "alphazero",
         "architecture": "mlp",
 
@@ -323,6 +327,8 @@ def main():
             "max_grad_norm": 5.0,
             "seed": args.seed,
             "max_actions": args.max_actions,
+            "checkpoint_interval": args.checkpoint_interval,
+            "completed_games_only": True,
             "device": args.device,
         },
 
@@ -335,7 +341,7 @@ def main():
         },
 
         "evaluation": {
-            "interval": args.checkpoint_interval,
+            "interval": args.evaluation_interval,
             "seed_start": 10000,
             "seed_count": args.evaluation_seeds,
             "workers": args.evaluation_workers,
@@ -355,7 +361,38 @@ def main():
         },
     }
 
+
+def main(argv=None):
+
+    args = parse_args(argv)
+    config = build_config(args)
+    checkpoint_directory = (Path("checkpoints") / args.run_name).resolve()
+    history_directory = (Path("history") / args.run_name).resolve()
+    results_directory = (Path("results") / args.run_name).resolve()
+
+    if args.migrate_from is not None:
+        migration = migrate_experiment(
+            args.migrate_from, checkpoint_directory, history_directory,
+            results_directory, config,
+        )
+        print(f"Migrated iteration {migration['iteration']} to {args.run_name}")
+        print(
+            f"Retained {migration['accepted_samples']} replay samples, "
+            f"discarded {migration['discarded_samples']}"
+        )
+        return
+
+    if args.resume is not None and not (results_directory / "config.json").is_file():
+        raise ValueError("Cannot resume a run without its experiment configuration")
+
+    experiment = ExperimentState(results_directory)
+    if args.resume is None and experiment.config_path.exists():
+        raise ValueError("Experiment already exists. Use --resume")
+
     experiment.save_config(config)
+    checkpoint_directory.mkdir(parents=True, exist_ok=True)
+    history_directory.mkdir(parents=True, exist_ok=True)
+    torch.manual_seed(args.seed)
 
     network = MLPPolicyValueNetwork(
         observation_size=MLPObservationEncoder.SIZE,
@@ -374,10 +411,46 @@ def main():
         seed=args.seed,
     )
 
+    progress = {
+        "iteration": 0,
+        "games": 0,
+        "environment_steps": 0,
+        "gradient_updates": 0,
+        "total_time": 0.0,
+    }
+    evaluations_without_improvement = 0
+    best_baseline_score = None
+
+    if args.resume is not None:
+        checkpoint_path = latest_checkpoint(checkpoint_directory)
+        if args.resume != Path("latest") and args.resume.resolve() != checkpoint_path:
+            raise ValueError(f"Resume requires the latest complete checkpoint: {checkpoint_path}")
+
+        checkpoint = read_checkpoint(checkpoint_path)
+        iteration = checkpoint["progress"]["iteration"]
+        if iteration_number(checkpoint_path) != iteration:
+            raise ValueError("Invalid checkpoint iteration")
+
+        run_state = checkpoint["run_state"]
+        progress = restore_checkpoint(checkpoint, trainer, replay_buffer)
+        del checkpoint
+        if any(sample.winner_index is None for sample in replay_buffer.samples):
+            raise ValueError("Checkpoint contains unlabeled samples. Use --migrate-from")
+
+        evaluations_without_improvement = run_state["evaluations_without_improvement"]
+        best_baseline_score = run_state["best_baseline_score"]
+        quarantine_uncommitted(checkpoint_directory, iteration)
+        restore_evaluation_files(
+            history_directory, results_directory, iteration, run_state["elite_models"],
+        )
+        experiment.save_state(iteration, evaluations_without_improvement, best_baseline_score)
+
+        print(f"Restored checkpoint: {checkpoint_path}")
+        print(f"Restored replay buffer: {len(replay_buffer)}")
+        print(f"Restored patience: {evaluations_without_improvement}/{args.patience}")
+
     evaluator = None
-
     if args.evaluation_seeds > 0:
-
         evaluator = TrainingEvaluator(
             history_directory=history_directory,
             results_directory=results_directory,
@@ -387,60 +460,12 @@ def main():
             historical_min_improvement=0.03,
             baseline_threshold=0.90,
         )
+        evaluator.best_baseline_score = best_baseline_score
 
-    progress = {
-        "iteration": 0,
-        "games": 0,
-        "environment_steps": 0,
-        "gradient_updates": 0,
-        "total_time": 0.0,
-    }
-
-    evaluations_without_improvement = 0
-
-    if args.resume is not None:
-
-        state = experiment.load_state()
-
-        expected_checkpoint = (
-            checkpoint_directory
-            / f"iteration_{state['iteration']:06d}"
-        )
-
-        if args.resume.resolve() != expected_checkpoint:
-
-            raise ValueError(
-                "Checkpoint does not match experiment state"
-            )
-
-        progress = load_checkpoint(
-            directory=args.resume,
-            trainer=trainer,
-            replay_buffer=replay_buffer,
-        )
-
-        if progress["iteration"] != state["iteration"]:
-            raise ValueError("Invalid checkpoint iteration")
-
-        evaluations_without_improvement = (
-            state["evaluations_without_improvement"]
-        )
-
-        if evaluator is not None:
-
-            evaluator.best_baseline_score = (
-                state["best_baseline_score"]
-            )
-
-        print(f"Restored checkpoint: {args.resume}")
-        print(f"Restored replay buffer: {len(replay_buffer)}")
-
-        print(
-            f"Restored patience: "
-            f"{evaluations_without_improvement}/{args.patience}"
-        )
-
-    logger = TrainingLogger(results_directory)
+    logger = TrainingLogger(
+        results_directory,
+        resume_iteration=progress["iteration"] if args.resume is not None else None,
+    )
 
     parallel = None
 
@@ -495,48 +520,22 @@ def main():
                 metrics=metrics,
             )
 
-            if (
-                iteration % args.checkpoint_interval != 0
-                and iteration != end_iteration
-            ):
-                continue
-
             name = f"iteration_{iteration:06d}"
+            should_stop = False
+            if evaluator is not None and iteration % args.evaluation_interval == 0:
+                historical_path = history_directory / name
+                with TemporaryDirectory(dir=history_directory) as temporary_directory:
+                    temporary_model = Path(temporary_directory) / name
+                    export_model(
+                        network=trainer.network,
+                        output_directory=temporary_model,
+                        source_checkpoint=name,
+                        num_simulations=args.simulations,
+                        c_puct=args.c_puct,
+                    )
+                    temporary_model.rename(historical_path)
 
-            checkpoint_path = checkpoint_directory / name
-
-            save_checkpoint(
-                checkpoint_path,
-                trainer,
-                replay_buffer,
-                progress,
-            )
-
-            print(f"Saved checkpoint: {checkpoint_path}")
-
-            historical_path = history_directory / name
-
-            with TemporaryDirectory(
-                dir=history_directory.parent
-            ) as temporary_directory:
-
-                temporary_model = (
-                    Path(temporary_directory) / name
-                )
-
-                export_model(
-                    network=trainer.network,
-                    output_directory=temporary_model,
-                    source_checkpoint=name,
-                    num_simulations=args.simulations,
-                    c_puct=args.c_puct,
-                )
-
-                temporary_model.rename(historical_path)
-
-            print(f"Historical model added: {historical_path}")
-
-            if evaluator is not None:
+                print(f"Historical model added: {historical_path}")
 
                 parallel.close()
                 parallel = None
@@ -579,28 +578,37 @@ def main():
                     f"/{args.patience}"
                 )
 
-            experiment.save_state(
-                iteration=iteration,
-                evaluations_without_improvement=(
-                    evaluations_without_improvement
-                ),
-                best_baseline_score=(
-                    evaluator.best_baseline_score
-                    if evaluator is not None
-                    else None
-                ),
-            )
+                best_baseline_score = evaluator.best_baseline_score
+                should_stop = (
+                    not args.disable_early_stopping
+                    and iteration >= args.min_iterations
+                    and evaluations_without_improvement >= args.patience
+                )
 
             if (
-                evaluator is not None
-                and not args.disable_early_stopping
-                and iteration >= args.min_iterations
-                and evaluations_without_improvement
-                >= args.patience
+                iteration % args.checkpoint_interval == 0
+                or iteration == end_iteration
+                or should_stop
             ):
+                run_state = {
+                    "evaluations_without_improvement": evaluations_without_improvement,
+                    "best_baseline_score": best_baseline_score,
+                    "elite_models": (
+                        [model.name for model in evaluator.elite_pool.models]
+                        if evaluator is not None else []
+                    ),
+                }
+                checkpoint_path = checkpoint_directory / name
+                save_checkpoint(
+                    checkpoint_path, trainer, replay_buffer, progress, run_state=run_state,
+                )
+                experiment.save_state(
+                    iteration, evaluations_without_improvement, best_baseline_score,
+                )
+                print(f"Saved checkpoint: {checkpoint_path}")
 
+            if should_stop:
                 print("Early stopping: no evaluation improvement")
-
                 break
 
     finally:

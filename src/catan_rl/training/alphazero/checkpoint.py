@@ -122,18 +122,9 @@ def save_checkpoint(
     trainer: AlphaZeroTrainer,
     replay_buffer: ReplayBuffer,
     progress: dict[str, int | float],
+    *,
+    run_state: dict | None = None,
 ) -> None:
-
-    directory.parent.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
-
-    if directory.exists():
-
-        raise ValueError(
-            f"Checkpoint already exists: {directory}"
-        )
 
     state = {
         "network": trainer.network.state_dict(),
@@ -149,6 +140,18 @@ def save_checkpoint(
             else None
         ),
     }
+
+    if run_state is not None:
+        state["run_state"] = run_state
+
+    write_checkpoint(directory, state)
+
+
+def write_checkpoint(directory: Path, state: dict) -> None:
+
+    directory.parent.mkdir(parents=True, exist_ok=True)
+    if directory.exists():
+        raise ValueError(f"Checkpoint already exists: {directory}")
 
     with TemporaryDirectory(
         dir=directory.parent
@@ -170,11 +173,21 @@ def load_checkpoint(
     replay_buffer: ReplayBuffer,
 ) -> dict[str, int | float]:
 
-    state = torch.load(
+    return restore_checkpoint(read_checkpoint(directory), trainer, replay_buffer)
+
+
+def read_checkpoint(directory: Path) -> dict:
+
+    return torch.load(
         directory / "training.pt",
         map_location="cpu",
         weights_only=True,
     )
+
+
+def restore_checkpoint(
+    state: dict, trainer: AlphaZeroTrainer, replay_buffer: ReplayBuffer
+) -> dict[str, int | float]:
 
     trainer.network.load_state_dict(
         state["network"]

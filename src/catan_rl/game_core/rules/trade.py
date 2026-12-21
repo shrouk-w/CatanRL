@@ -1,3 +1,5 @@
+from threading import local
+
 from ..game_state import GameState
 from ..actions.action import Action
 from ..enums import ActionType, ResourceType, PortType
@@ -6,6 +8,9 @@ from ..economy.port_resources import PORT_RESOURCES
 
 
 class TradeRules:
+
+    _CACHE_SIZE = 1024
+    _cache = local()
 
     @staticmethod
     def _has_port_access(
@@ -33,37 +38,62 @@ class TradeRules:
         resource: ResourceType,
     ) -> int:
 
-        ratio = 4
+        return TradeRules._trade_ratios(state, player_id)[resource]
 
-        for port in state.board.ports:
+    @staticmethod
+    def _trade_ratios(
+        state: GameState, player_id: PlayerId
+    ) -> dict[ResourceType, int]:
 
-            if not TradeRules._has_port_access(
-                state, port.edge_id, player_id
-            ):
-                continue
+        cache = TradeRules._cache
+        if getattr(cache, "board", None) is not state.board:
+            cache.board = state.board
+            cache.ratios = {}
 
-            if port.port_type == PortType.GENERIC:
-                ratio = 3
+        key = (
+            player_id,
+            tuple(vertex for vertex, building in state.buildings.items()
+                  if building.player_id == player_id),
+        )
+        ratios = cache.ratios.get(key)
+        if ratios is None:
+            default_ratio = 4
+            specialized = set()
+            for port in state.board.ports:
+                if TradeRules._has_port_access(state, port.edge_id, player_id):
+                    if port.port_type == PortType.GENERIC:
+                        default_ratio = 3
+                    else:
+                        specialized.add(PORT_RESOURCES[port.port_type])
 
-            elif PORT_RESOURCES[port.port_type] == resource:
-                return 2
+            ratios = {
+                resource: 2 if resource in specialized else default_ratio
+                for resource in ResourceType
+            }
+            if len(cache.ratios) >= TradeRules._CACHE_SIZE:
+                cache.ratios.clear()
+            cache.ratios[key] = ratios
 
-        return ratio
-    
+        return ratios
+
     @staticmethod
     def get_legal_actions(state: GameState) -> list[Action]:
 
         player = state.get_current_player()
 
+        possible_gives = [
+            (resource, amount)
+            for resource in ResourceType
+            if (amount := player.resources.get(resource)) >= 2
+        ]
+        if not possible_gives:
+            return []
+
+        ratios = TradeRules._trade_ratios(state, player.id)
         actions = []
+        for give_resource, amount in possible_gives:
 
-        for give_resource in ResourceType:
-
-            ratio = TradeRules.get_trade_ratio(
-                state, player.id, give_resource
-            )
-
-            if player.resources.get(give_resource) < ratio:
+            if amount < ratios[give_resource]:
                 continue
 
             for receive_resource in ResourceType:

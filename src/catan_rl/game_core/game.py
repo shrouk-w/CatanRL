@@ -136,6 +136,15 @@ class Game:
                 "Dice values require a roll dice action"
             )
 
+        self._apply_legal_action(action, dice_values=dice_values)
+
+    def _apply_legal_action(
+        self,
+        action: Action,
+        *,
+        dice_values: tuple[int, int] | None = None,
+    ) -> None:
+        """Apply an action already generated for this exact state."""
         match self.state.phase:
 
             case GamePhase.SETUP_SETTLEMENT:
