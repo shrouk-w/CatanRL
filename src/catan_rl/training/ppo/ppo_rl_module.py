@@ -9,26 +9,25 @@ from ray.rllib.core.rl_module.apis import ValueFunctionAPI
 from ..networks.mlp_actor_critic import MLPActorCritic
 from ..networks.action_masking import mask_logits
 
+from ..networks.gnn_actor_critic import GNNActorCritic
+from ..encoding.graph_observation_encoder import (
+    GraphObservationEncoder,
+)
+
+from ..networks.actor_critic_factory import (
+    create_actor_critic,
+)
 
 class PPORLModule(TorchRLModule, ValueFunctionAPI):
 
     def setup(self) -> None:
 
-        observation_size = (
-            self.observation_space["observation"].shape[0]
-        )
-
-        action_count = self.action_space.n
-
-        hidden_size = self.model_config.get(
-            "hidden_size",
-            256,
-        )
-
-        self.network = MLPActorCritic(
-            observation_size=observation_size,
-            action_count=action_count,
-            hidden_size=hidden_size,
+        self.network = create_actor_critic(
+            observation_size=(
+                self.observation_space["observation"].shape[0]
+            ),
+            action_count=self.action_space.n,
+            model_config=self.model_config,
         )
 
     def _forward(

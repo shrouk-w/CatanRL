@@ -39,22 +39,63 @@ def export_model(
         weights_path,
     )
 
+    architecture = module.model_config.get(
+        "architecture",
+        "mlp",
+    )
+
     metadata = {
         "name": output_directory.name,
         "algorithm": "ppo",
-        "architecture": "mlp",
+        "architecture": architecture,
         "weights": "weights.pt",
+
         "observation_size": int(
-            network.encoder[0].in_features
+            module.observation_space["observation"].shape[0]
         ),
-        "hidden_size": int(
-            network.encoder[0].out_features
-        ),
+
         "action_count": int(
-            network.actor.out_features
+            module.action_space.n
         ),
+
         "source_checkpoint": checkpoint_path.name,
     }
+
+    if architecture == "mlp":
+
+        metadata["hidden_size"] = int(
+            module.model_config.get(
+                "hidden_size", 256
+            )
+        )
+
+    elif architecture == "gnn":
+
+        metadata.update({
+            "hidden_size": int(
+                module.model_config.get(
+                    "hidden_size", 128
+                )
+            ),
+
+            "num_layers": int(
+                module.model_config.get(
+                    "num_layers", 3
+                )
+            ),
+
+            "context_size": int(
+                module.model_config.get(
+                    "context_size", 256
+                )
+            ),
+        })
+
+    else:
+
+        raise ValueError(
+            f"Unsupported architecture: {architecture}"
+        )
 
     metadata_path = output_directory / "metadata.json"
 

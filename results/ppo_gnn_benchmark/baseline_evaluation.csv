@@ -1,0 +1,6 @@
+iteration,model,scenario,games,wins,win_rate,average_points,average_turns,average_winning_turns,total_actions,truncated,duration_seconds
+10,iteration_000010,random,4,2,0.5,8.5,281.75,257.0,3440,0,2.7375303599983454
+10,iteration_000010,balanced,4,0,0.0,2.5,75.25,0.0,1047,0,2.5396321500011254
+10,iteration_000010,expansion,4,0,0.0,2.75,84.25,0.0,1108,0,2.58329429999867
+10,iteration_000010,city,4,0,0.0,2.0,61.25,0.0,844,0,2.4395567399988067
+10,iteration_000010,mixed,4,0,0.0,2.5,80.25,0.0,1088,0,2.484656280001218

@@ -46,15 +46,22 @@ class ExperimentState:
         iteration: int,
         evaluations_without_improvement: int,
         best_baseline_score: float | None,
+        elite_models: list[str] | None = None,
     ) -> None:
 
         state = {
             "iteration": iteration,
+
             "evaluations_without_improvement": (
                 evaluations_without_improvement
             ),
+
             "best_baseline_score": best_baseline_score,
         }
+
+        if elite_models is not None:
+
+            state["elite_models"] = elite_models
 
         self._write_json(
             self.state_path,

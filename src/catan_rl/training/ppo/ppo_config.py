@@ -18,7 +18,31 @@ def create_ppo_config(
     minibatch_size: int = 256,
     num_epochs: int = 10,
     history_directory: str | None = None,
+    architecture: str = "mlp",
 ) -> PPOConfig:
+
+
+    if architecture == "mlp":
+
+        model_config = {
+            "architecture": "mlp",
+            "hidden_size": 256,
+        }
+
+    elif architecture == "gnn":
+
+        model_config = {
+            "architecture": "gnn",
+            "hidden_size": 128,
+            "num_layers": 3,
+            "context_size": 256,
+        }
+
+    else:
+
+        raise ValueError(
+            f"Unsupported architecture: {architecture}"
+        )
 
     register_env(
         "catan",
@@ -32,6 +56,7 @@ def create_ppo_config(
             env_config={
                 "max_actions": 10000,
                 "history_directory": history_directory,
+                "architecture": architecture,
             },
         )
         .framework("torch")
@@ -65,9 +90,7 @@ def create_ppo_config(
         .rl_module(
             rl_module_spec=RLModuleSpec(
                 module_class=PPORLModule,
-                model_config={
-                    "hidden_size": 256,
-                },
+                model_config=model_config,
             ),
         )
         .debugging(

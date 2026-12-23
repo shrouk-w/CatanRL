@@ -9,7 +9,9 @@ from ...game_core.ids import PlayerId
 from ...game_core.enums import GamePhase
 
 from ..encoding.action_encoder import ActionEncoder
-from ..encoding.mlp_observation_encoder import MLPObservationEncoder
+from ..encoding.observation_encoder_factory import (
+    create_observation_encoder,
+)
 from ..rewards.reward_function import RewardFunction
 
 
@@ -26,6 +28,7 @@ class CatanEnvironment(AECEnv):
         config: GameConfig | None = None,
         max_actions: int = 10000,
         reward_function: RewardFunction | None = None,
+        architecture: str = "mlp",
     ) -> None:
 
         super().__init__()
@@ -37,7 +40,9 @@ class CatanEnvironment(AECEnv):
         self.max_actions = max_actions
 
         self.action_encoder = ActionEncoder()
-        self.observation_encoder = MLPObservationEncoder()
+        self.observation_encoder = (
+            create_observation_encoder(architecture)
+        )
 
         self.reward_function = (
             reward_function or RewardFunction()

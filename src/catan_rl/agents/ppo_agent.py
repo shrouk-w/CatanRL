@@ -9,10 +9,13 @@ from ..game_core.actions.action import Action
 from ..game_core.game_state import GameState
 
 from ..training.encoding.action_encoder import ActionEncoder
-from ..training.encoding.mlp_observation_encoder import (
-    MLPObservationEncoder,
+from ..training.encoding.observation_encoder_factory import (
+    create_observation_encoder,
 )
-from ..training.networks.mlp_actor_critic import MLPActorCritic
+
+from ..training.networks.actor_critic_factory import (
+    create_actor_critic,
+)
 from ..training.networks.action_masking import mask_logits
 
 
@@ -25,17 +28,39 @@ class PPOAgent(Agent):
     ) -> None:
 
         self.action_encoder = ActionEncoder()
-        self.observation_encoder = MLPObservationEncoder()
 
         with (model_path / "metadata.json").open(
             encoding="utf-8"
         ) as file:
+
             metadata = json.load(file)
 
-        self.network = MLPActorCritic(
+        architecture = metadata.get(
+            "architecture",
+            "mlp",
+        )
+
+        self.observation_encoder = (
+            create_observation_encoder(architecture)
+        )
+
+        if (
+            metadata["observation_size"]
+            != self.observation_encoder.SIZE
+        ):
+            raise ValueError(
+                "Model observation size does not match encoder"
+            )
+
+        if metadata["action_count"] != self.action_encoder.size:
+            raise ValueError(
+                "Model action count does not match encoder"
+            )
+
+        self.network = create_actor_critic(
             observation_size=metadata["observation_size"],
             action_count=metadata["action_count"],
-            hidden_size=metadata["hidden_size"],
+            model_config=metadata,
         )
 
         weights = torch.load(

@@ -224,43 +224,11 @@ class MLPObservationEncoder:
         victory_points: int,
     ) -> list[float]:
 
-        values = []
-
-        player_ids = ObservationFeatures.ordered_player_ids(
-            perspective_id
+        return ObservationFeatures.encode_players(
+            state,
+            perspective_id,
+            victory_points,
         )
-
-        for player_id in player_ids:
-
-            player = state.get_player(player_id)
-
-            values.extend(
-                ObservationFeatures.encode_resources(
-                    player.resources
-                )
-            )
-
-            values.extend([
-                player.remaining_roads / 15.0,
-                player.remaining_settlements / 5.0,
-                player.remaining_cities / 4.0,
-            ])
-
-            points = ScoringRules.calculate_points(
-                state,
-                player_id,
-            )
-
-            values.append(points / victory_points)
-
-            road_length = LongestRoadRules.calculate_length(
-                state,
-                player_id,
-            )
-
-            values.append(road_length / 15.0)
-
-        return values
 
     def _encode_game_info(
         self,
@@ -269,54 +237,8 @@ class MLPObservationEncoder:
         victory_points: int,
     ) -> list[float]:
 
-        values = []
-
-        phases = list(GamePhase)
-
-        phase_index = phases.index(state.phase)
-
-        values.extend(
-            ObservationFeatures.one_hot(
-                phase_index,
-                len(phases),
-            )
+        return ObservationFeatures.encode_game_info(
+            state,
+            perspective_id,
+            victory_points,
         )
-
-        values.extend(
-            ObservationFeatures.encode_owner(
-                state.longest_road_owner_id,
-                perspective_id,
-            )
-        )
-
-        values.append(state.setup_step / 8.0)
-
-        setup_vertex_index = (
-            0 if state.last_setup_vertex_id is None
-            else state.last_setup_vertex_id + 1
-        )
-
-        values.extend(
-            ObservationFeatures.one_hot(
-                setup_vertex_index,
-                55,
-            )
-        )
-
-        dice_index = (
-            0 if state.last_dice_roll is None
-            else state.last_dice_roll - 1
-        )
-
-        values.extend(
-            ObservationFeatures.one_hot(
-                dice_index,
-                12,
-            )
-        )
-
-        values.append(state.turn_number / 100.0)
-
-        values.append(victory_points / 10.0)
-
-        return values

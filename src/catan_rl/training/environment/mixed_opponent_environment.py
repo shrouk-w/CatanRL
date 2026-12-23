@@ -29,6 +29,7 @@ class MixedOpponentEnvironment(MultiAgentEnv):
 
         self.environment = CatanEnvironment(
             max_actions=config.get("max_actions", 10000),
+            architecture=config.get("architecture", "mlp"),
         )
 
         self.possible_agents = (
