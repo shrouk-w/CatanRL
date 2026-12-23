@@ -1,0 +1,21 @@
+{
+    "source_run": "alphazero_mlp_seed_42",
+    "source_checkpoint": "checkpoints/alphazero_mlp_seed_42/iteration_000050",
+    "iteration": 50,
+    "configuration_changes": {
+        "training.max_actions": {
+            "from": 10000,
+            "to": 2000
+        },
+        "training.checkpoint_interval": {
+            "from": 50,
+            "to": 5
+        },
+        "training.completed_games_only": {
+            "from": false,
+            "to": true
+        }
+    },
+    "accepted_samples": 35676,
+    "discarded_samples": 14324
+}

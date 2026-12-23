@@ -1,0 +1,12 @@
+{
+    "name": "iteration_000450",
+    "algorithm": "alphazero",
+    "architecture": "mlp",
+    "weights": "weights.pt",
+    "observation_size": 1143,
+    "hidden_size": 256,
+    "action_count": 221,
+    "num_simulations": 256,
+    "c_puct": 1.5,
+    "source_checkpoint": "iteration_000450"
+}

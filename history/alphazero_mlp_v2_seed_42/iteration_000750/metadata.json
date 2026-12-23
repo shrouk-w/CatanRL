@@ -1,0 +1,23 @@
+{
+    "name": "iteration_000750",
+    "algorithm": "alphazero",
+    "architecture": "mlp",
+    "weights": "weights.pt",
+    "observation_size": 1143,
+    "hidden_size": 256,
+    "action_count": 221,
+    "num_simulations": 256,
+    "c_puct": 1.5,
+    "source_checkpoint": "iteration_000750",
+    "evaluation": {
+        "baseline": {
+            "random": 0.6,
+            "balanced": 0.05,
+            "expansion": 0.05,
+            "city": 0.0,
+            "mixed": 0.05,
+            "average_win_rate": 0.15,
+            "weighted_win_rate": 0.095
+        }
+    }
+}

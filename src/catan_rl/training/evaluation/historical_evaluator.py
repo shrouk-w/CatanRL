@@ -167,7 +167,7 @@ class HistoricalEvaluator:
                     executor.map(
                         run_game,
                         tasks,
-                        chunksize=24,
+                        chunksize=1,
                     ),
                 )
 
