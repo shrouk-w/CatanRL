@@ -1,0 +1,6 @@
+{
+    "iteration": 12500,
+    "evaluations_without_improvement": 20,
+    "best_baseline_score": 0.392,
+    "elite_models": []
+}

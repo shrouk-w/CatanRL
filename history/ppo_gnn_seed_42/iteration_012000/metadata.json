@@ -1,0 +1,23 @@
+{
+    "name": "iteration_012000",
+    "algorithm": "ppo",
+    "architecture": "gnn",
+    "weights": "weights.pt",
+    "observation_size": 1592,
+    "action_count": 221,
+    "source_checkpoint": "iteration_012000",
+    "hidden_size": 128,
+    "num_layers": 3,
+    "context_size": 256,
+    "evaluation": {
+        "baseline": {
+            "random": 1.0,
+            "balanced": 0.2425,
+            "expansion": 0.2475,
+            "city": 0.42,
+            "mixed": 0.275,
+            "average_win_rate": 0.437,
+            "weighted_win_rate": 0.362875
+        }
+    }
+}
