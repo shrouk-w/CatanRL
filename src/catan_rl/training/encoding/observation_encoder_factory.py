@@ -9,7 +9,7 @@ def create_observation_encoder(
     if architecture == "mlp":
         return MLPObservationEncoder()
 
-    if architecture == "gnn":
+    if architecture in ("gnn", "transformer"):
         return GraphObservationEncoder()
 
     raise ValueError(

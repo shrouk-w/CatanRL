@@ -91,6 +91,40 @@ def export_model(
             ),
         })
 
+    elif architecture == "transformer":
+
+        metadata.update({
+            "hidden_size": int(
+                module.model_config.get(
+                    "hidden_size", 96
+                )
+            ),
+
+            "num_layers": int(
+                module.model_config.get(
+                    "num_layers", 2
+                )
+            ),
+
+            "num_heads": int(
+                module.model_config.get(
+                    "num_heads", 4
+                )
+            ),
+
+            "feedforward_size": int(
+                module.model_config.get(
+                    "feedforward_size", 192
+                )
+            ),
+
+            "context_size": int(
+                module.model_config.get(
+                    "context_size", 256
+                )
+            ),
+        })
+
     else:
 
         raise ValueError(

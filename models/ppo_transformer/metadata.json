@@ -1,0 +1,14 @@
+{
+    "name": "ppo_transformer",
+    "algorithm": "ppo",
+    "architecture": "transformer",
+    "weights": "weights.pt",
+    "observation_size": 1592,
+    "action_count": 221,
+    "source_checkpoint": "iteration_008000",
+    "hidden_size": 96,
+    "num_layers": 2,
+    "num_heads": 4,
+    "feedforward_size": 192,
+    "context_size": 256
+}

@@ -199,7 +199,7 @@ def main():
     )
     parser.add_argument(
         "--architecture",
-        choices=["mlp", "gnn"],
+        choices=["mlp", "gnn", "transformer"],
         default="mlp",
     )
 
@@ -289,9 +289,11 @@ def main():
             "train_batch_size": 4096,
             "minibatch_size": 256,
             "num_epochs": 10,
-            "hidden_size": (
-                256 if args.architecture == "mlp" else 128
-            ),
+            "hidden_size": {
+                "mlp": 256,
+                "gnn": 128,
+                "transformer": 96,
+            }[args.architecture],
             "learning_rate": 3e-4,
             "gamma": 0.99,
             "gae_lambda": 0.95,
@@ -332,6 +334,15 @@ def main():
 
         experiment_config["training"].update({
             "num_layers": 3,
+            "context_size": 256,
+        })
+
+    elif args.architecture == "transformer":
+
+        experiment_config["training"].update({
+            "num_layers": 2,
+            "num_heads": 4,
+            "feedforward_size": 192,
             "context_size": 256,
         })
 

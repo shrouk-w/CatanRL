@@ -38,6 +38,17 @@ def create_ppo_config(
             "context_size": 256,
         }
 
+    elif architecture == "transformer":
+
+        model_config = {
+            "architecture": "transformer",
+            "hidden_size": 96,
+            "num_layers": 2,
+            "num_heads": 4,
+            "feedforward_size": 192,
+            "context_size": 256,
+        }
+
     else:
 
         raise ValueError(

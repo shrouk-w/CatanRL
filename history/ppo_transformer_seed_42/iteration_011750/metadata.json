@@ -1,0 +1,25 @@
+{
+    "name": "iteration_011750",
+    "algorithm": "ppo",
+    "architecture": "transformer",
+    "weights": "weights.pt",
+    "observation_size": 1592,
+    "action_count": 221,
+    "source_checkpoint": "iteration_011750",
+    "hidden_size": 96,
+    "num_layers": 2,
+    "num_heads": 4,
+    "feedforward_size": 192,
+    "context_size": 256,
+    "evaluation": {
+        "baseline": {
+            "random": 0.8875,
+            "balanced": 0.0,
+            "expansion": 0.0125,
+            "city": 0.02,
+            "mixed": 0.0125,
+            "average_win_rate": 0.1865,
+            "weighted_win_rate": 0.09837499999999999
+        }
+    }
+}
